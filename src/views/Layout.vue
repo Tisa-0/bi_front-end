@@ -1,0 +1,1032 @@
+<template>
+    <div class="layout-container">
+        <el-container>
+            <!-- 侧边栏 -->
+            <el-aside :width="isCollapse ? '64px' : '220px'" class="sidebar" :class="{ 'is-collapsed': isCollapse }">
+                <!-- Logo区域 -->
+                <div class="sidebar-logo" :class="{ 'is-collapsed': isCollapse }" @click="goHome">
+                    <div class="logo-icon-wrapper">
+                        <i class="el-icon-lock"></i>
+                    </div>
+                    <span class="logo-text">{{ isTenantDesignMode ? '产品智能定制' : 'BI智慧工作台' }}</span>
+                </div>
+
+                <!-- 导航菜单 -->
+                <el-scrollbar class="sidebar-scrollbar">
+                    <!-- 主项目菜单 -->
+                    <el-menu v-if="!isTenantDesignMode" :default-active="activeMenu" class="el-menu-vertical"
+                        :collapse="isCollapse" background-color="transparent" text-color="#334155"
+                        active-text-color="#3672E0" router @select="handleMenuSelect">
+
+                        <el-menu-item index="/dashboard">
+                            <i class="el-icon-s-home"></i>
+                            <span slot="title">首页</span>
+                        </el-menu-item>
+
+                        <!-- 权限管理 -->
+                        <el-submenu index="/system">
+                            <template slot="title">
+                                <i class="el-icon-s-tools"></i>
+                                <span>权限管理</span>
+                            </template>
+                            <el-menu-item index="/system/user">
+                                <i class="el-icon-user"></i>
+                                <span>用户管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/system/role">
+                                <i class="el-icon-postcard"></i>
+                                <span>角色管理</span>
+                            </el-menu-item>
+                        </el-submenu>
+
+                        <!-- 系统管理 -->
+                        <el-submenu index="/module">
+                            <template slot="title">
+                                <i class="el-icon-s-grid"></i>
+                                <span>系统管理</span>
+                            </template>
+                            <el-menu-item index="/module/menu">
+                                <i class="el-icon-menu"></i>
+                                <span>菜单管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/module/api">
+                                <i class="el-icon-connection"></i>
+                                <span>接口管理</span>
+                            </el-menu-item>
+                            <el-submenu index="/module/flow-manage">
+                                <template slot="title">
+                                    <i class="el-icon-s-order"></i>
+                                    <span>流程管理</span>
+                                </template>
+                                <el-menu-item index="/module/flow">
+                                    <i class="el-icon-document"></i>
+                                    <span>流程设计</span>
+                                </el-menu-item>
+                                <el-menu-item index="/module/flow/task/todo">
+                                    <i class="el-icon-s-claim"></i>
+                                    <span>待办任务</span>
+                                </el-menu-item>
+                                <el-menu-item index="/module/flow/task/done">
+                                    <i class="el-icon-s-finance"></i>
+                                    <span>已办任务</span>
+                                </el-menu-item>
+                            </el-submenu>
+                        </el-submenu>
+                    </el-menu>
+
+                    <!-- tenant-design 菜单 -->
+                    <el-menu v-else :default-active="activeMenu" class="el-menu-vertical" :collapse="isCollapse"
+                        background-color="transparent" text-color="#334155" active-text-color="#3672E0" router
+                        @select="handleMenuSelect">
+
+                        <el-menu-item index="/tenant-design/home">
+                            <i class="el-icon-s-home"></i>
+                            <span slot="title">首页</span>
+                        </el-menu-item>
+
+                        <!-- 设计分析 -->
+                        <el-submenu index="design">
+                            <template slot="title">
+                                <i class="el-icon-s-data"></i>
+                                <span>设计分析</span>
+                            </template>
+                            <el-submenu index="dataset">
+                                <template slot="title">
+                                    <span>数据集编排</span>
+                                </template>
+                                <el-menu-item index="/tenant-design/dataset/zero-code">
+                                    <span slot="title">零代码编排</span>
+                                </el-menu-item>
+                                <el-menu-item index="/tenant-design/dataset/sql">
+                                    <span slot="title">SQL编排</span>
+                                </el-menu-item>
+                            </el-submenu>
+                            <el-menu-item index="/tenant-design/report">
+                                <span slot="title">报表设计</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/screen">
+                                <span slot="title">大屏设计</span>
+                            </el-menu-item>
+                        </el-submenu>
+
+                        <!-- 产品管理 -->
+                        <el-submenu index="product">
+                            <template slot="title">
+                                <i class="el-icon-s-goods"></i>
+                                <span>产品管理</span>
+                            </template>
+                            <el-submenu index="product-indicator">
+                                <template slot="title">
+                                    <span>指标管理</span>
+                                </template>
+                                <el-menu-item index="/tenant-design/product/indicator">
+                                    <span slot="title">指标定义</span>
+                                </el-menu-item>
+                                <el-menu-item index="/tenant-design/product/indicator/priority">
+                                    <span slot="title">指标优先级管理</span>
+                                </el-menu-item>
+                                <el-menu-item index="/tenant-design/product/indicator/history">
+                                    <span slot="title">指标历史进度查看</span>
+                                </el-menu-item>
+                                <el-menu-item index="/tenant-design/product/indicator/process">
+                                    <span slot="title">指标加工管理</span>
+                                </el-menu-item>
+                            </el-submenu>
+                            <el-menu-item index="/tenant-design/product/report">
+                                <span slot="title">报表管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/product/screen">
+                                <span slot="title">大屏管理</span>
+                            </el-menu-item>
+                            <el-submenu index="product-tag">
+                                <template slot="title">
+                                    <span>标签管理</span>
+                                </template>
+                                <el-menu-item index="/tenant-design/product/tag">
+                                    <span slot="title">标签定义</span>
+                                </el-menu-item>
+                                <el-menu-item index="/tenant-design/product/tag/priority">
+                                    <span slot="title">标签优先级管理</span>
+                                </el-menu-item>
+                                <el-menu-item index="/tenant-design/product/tag/history">
+                                    <span slot="title">标签历史进度查看</span>
+                                </el-menu-item>
+                                <el-menu-item index="/tenant-design/product/tag/process">
+                                    <span slot="title">标签加工管理</span>
+                                </el-menu-item>
+                            </el-submenu>
+                            <el-menu-item index="/tenant-design/product/dataset">
+                                <span slot="title">数据集管理</span>
+                            </el-menu-item>
+                        </el-submenu>
+
+                        <!-- 个人中心 -->
+                        <el-submenu index="profile">
+                            <template slot="title">
+                                <i class="el-icon-user"></i>
+                                <span>个人中心</span>
+                            </template>
+                            <el-menu-item index="/tenant-design/profile/dataset-apply">
+                                <span slot="title">数据集申请</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/profile/user-role-apply">
+                                <span slot="title">用户角色申请</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/profile/approval-mine">
+                                <span slot="title">全部审批-我发起的</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/profile/approval-through-me">
+                                <span slot="title">全部审批-流经我的</span>
+                            </el-menu-item>
+                        </el-submenu>
+
+                        <!-- 系统管理 -->
+                        <el-submenu index="system">
+                            <template slot="title">
+                                <i class="el-icon-s-tools"></i>
+                                <span>系统管理</span>
+                            </template>
+                            <el-menu-item index="/tenant-design/system/role-permission">
+                                <span slot="title">角色及权限管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/data-catalog">
+                                <span slot="title">数据目录管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/local-dataset-publish">
+                                <span slot="title">本地数据集发布</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/menu">
+                                <span slot="title">菜单管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/public-dataset-apply">
+                                <span slot="title">公共数据集申请</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/approver-config">
+                                <span slot="title">有权审批人配置</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/datasource">
+                                <span slot="title">数据源管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/log">
+                                <span slot="title">日志管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/dict">
+                                <span slot="title">字典管理</span>
+                            </el-menu-item>
+                            <el-menu-item index="/tenant-design/system/dataset-whitelist">
+                                <span slot="title">数据集白名单管理</span>
+                            </el-menu-item>
+                        </el-submenu>
+
+                        <!-- 数据资产管理 -->
+                        <el-menu-item index="/tenant-design/asset">
+                            <i class="el-icon-wallet"></i>
+                            <span slot="title">数据资产管理</span>
+                        </el-menu-item>
+                    </el-menu>
+                </el-scrollbar>
+            </el-aside>
+
+            <!-- 主容器 -->
+            <el-container>
+                <!-- 头部 -->
+                <el-header class="header">
+                    <div class="header-left">
+                        <el-button class="collapse-btn" :icon="isCollapse ? 'el-icon-s-unfold' : 'el-icon-s-fold'"
+                            @click="toggleCollapse" size="medium"></el-button>
+
+                        <!-- 租户设计模块快捷入口：静态导航项样式（无下拉、无按钮感） -->
+                        <div v-if="!isTenantDesignMode" class="product-nav-item" @click="goToTenantDesign">
+                            <i class="el-icon-s-home product-nav-icon"></i>
+                            <span class="product-nav-text">产品智能定制</span>
+                        </div>
+
+                        <transition name="fade" mode="out-in">
+                            <!-- 租户切换器：仅租户设计模块显示 -->
+                            <el-select v-if="isTenantDesignMode" v-model="currentTenantId" placeholder="请选择租户"
+                                class="module-select" :loading="tenantLoading" filterable @change="handleTenantChange"
+                                key="tenant-select">
+                                <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
+                                    :value="tenant.id"></el-option>
+                            </el-select>
+                        </transition>
+                        <transition name="fade" mode="out-in">
+                            <span v-if="isTenantDesignMode && tenantList.length === 0 && !tenantLoading"
+                                class="module-label" key="tenant-label">
+                                <i class="el-icon-office-building"></i>
+                                <span>暂无可用租户</span>
+                            </span>
+                        </transition>
+                    </div>
+
+                    <div class="header-right">
+                        <!-- 返回工作台：静态导航项样式（仅租户设计模块显示） -->
+                        <div v-if="isTenantDesignMode" class="back-workbench-item" @click="goToDashboard">
+                            <i class="el-icon-s-home back-workbench-icon"></i>
+                            <span class="back-workbench-text">返回工作台</span>
+                        </div>
+                        <el-dropdown @command="handleCommand">
+                            <div class="user-info">
+                                <div class="user-avatar">
+                                    <i class="el-icon-user-solid"></i>
+                                </div>
+                                <span class="username">{{ userInfo.username }}</span>
+                                <i class="el-icon-arrow-down el-icon--right"></i>
+                            </div>
+                            <el-dropdown-menu slot="dropdown">
+                                <el-dropdown-item command="logout">
+                                    <i class="el-icon-switch-button"></i>
+                                    <span>退出登录</span>
+                                </el-dropdown-item>
+                            </el-dropdown-menu>
+                        </el-dropdown>
+                    </div>
+                </el-header>
+
+                <!-- 主内容区 -->
+                <el-main class="main-content">
+                    <transition name="fade-in" mode="out-in">
+                        <router-view />
+                    </transition>
+                </el-main>
+            </el-container>
+        </el-container>
+    </div>
+</template>
+
+<script>
+import { getMenuTree } from '@/api/modules'
+import { getTenantList } from '@/api/tenant'
+
+export default {
+    name: 'Layout',
+    data() {
+        return {
+            isCollapse: false,
+            currentModule: '',
+            tenantLoading: false,
+            tenantList: [],
+            modules: [
+                {
+                    code: 'A',
+                    label: 'BI工作台'
+                },
+                {
+                    code: 'B',
+                    label: '灵活查询中心'
+                },
+                {
+                    code: 'C',
+                    label: '产品智能定制'
+                }
+            ]
+        }
+    },
+    computed: {
+        userInfo() {
+            return this.$store.getters.userInfo
+        },
+        activeMenu() {
+            return this.$route.path
+        },
+        menuTreeData() {
+            return this.$store.getters.menuList || []
+        },
+        hasSystemMenu() {
+            return this.$store.getters.userInfo.roles &&
+                (this.$store.getters.userInfo.roles.includes('SUPER_ADMIN'))
+        },
+        hasModuleMenu() {
+            return true
+        },
+        // 判断当前是否在租户设计模块
+        isTenantDesignMode() {
+            return this.$route.path.startsWith('/tenant-design')
+        },
+        // 当前选中的租户ID
+        currentTenantId: {
+            get() {
+                return this.$store.getters.currentTenantId
+            },
+            set(val) {
+                this.$store.commit('SET_CURRENT_TENANT', val)
+            }
+        }
+    },
+    watch: {
+        // 监听路由变化，动态切换切换器类型
+        $route: {
+            immediate: true,
+            handler(route) {
+                // 进入租户设计模块时，加载租户清单
+                if (route.path.startsWith('/tenant-design')) {
+                    this.loadTenantList()
+                }
+            }
+        }
+    },
+    mounted() {
+        // 从 localStorage 恢复折叠状态
+        const savedCollapse = localStorage.getItem('sidebar_collapse')
+        if (savedCollapse !== null) {
+            this.isCollapse = savedCollapse === 'true'
+        } else {
+            // 响应式适配：窗口宽度小于1366px时默认折叠
+            this.checkScreenWidth()
+        }
+
+        this.currentModule = this.$store.getters.currentModule
+        if (!this.currentModule && this.modules.length > 0) {
+            this.currentModule = this.modules[0].code
+            this.$store.commit('SET_CURRENT_MODULE', this.currentModule)
+        }
+        this.loadMenus()
+
+        // 监听窗口大小变化
+        window.addEventListener('resize', this.handleResize)
+    },
+    beforeDestroy() {
+        window.removeEventListener('resize', this.handleResize)
+    },
+    methods: {
+        // 点击Logo返回首页或切换模块
+        goHome() {
+            if (this.isTenantDesignMode) {
+                // 如果在租户设计模块，点击Logo返回主项目首页
+                this.$router.push('/dashboard')
+            }
+        },
+        async loadMenus() {
+            try {
+                const res = await getMenuTree({ moduleCode: this.currentModule })
+                this.$store.commit('SET_MENU_LIST', res.data || [])
+            } catch (error) {
+                console.error('加载菜单失败:', error)
+            }
+        },
+        handleModuleChange(val) {
+            this.$store.commit('SET_CURRENT_MODULE', val)
+            this.loadMenus()
+            // 模块切换显示轻量级提示
+            this.$message({
+                message: '已切换到 ' + this.modules.find(m => m.code === val)?.label,
+                type: 'success',
+                duration: 2000
+            })
+        },
+        // 加载租户清单
+        async loadTenantList() {
+            this.tenantLoading = true
+            try {
+                const res = await getTenantList()
+                // 兼容不同的返回结构
+                this.tenantList = res.data || res || []
+                this.$store.commit('SET_TENANT_LIST', this.tenantList)
+
+                // 如果没有选中租户，默认选中第一个
+                if (!this.currentTenantId && this.tenantList.length > 0) {
+                    this.currentTenantId = this.tenantList[0].id
+                    this.handleTenantChange(this.currentTenantId)
+                }
+            } catch (error) {
+                console.error('加载租户列表失败:', error)
+                this.$message.error('租户列表加载失败：' + error.message)
+                this.tenantList = []
+            } finally {
+                this.tenantLoading = false
+            }
+        },
+        // 租户切换
+        handleTenantChange(tenantId) {
+            const currentTenant = this.tenantList.find(item => item.id === tenantId)
+            // 提示反馈
+            if (currentTenant) {
+                this.$message({
+                    message: `已切换至【${currentTenant.name}】租户`,
+                    type: 'success',
+                    duration: 2000
+                })
+            }
+            // 触发事件通知 tenant-design 模块刷新数据
+            this.$bus && this.$bus.$emit('tenant-change', tenantId)
+        },
+        handleMenuSelect(index) {
+            // 菜单点击添加轻微动效
+        },
+        toggleCollapse() {
+            this.isCollapse = !this.isCollapse
+            // 保存折叠状态到 localStorage
+            localStorage.setItem('sidebar_collapse', this.isCollapse)
+        },
+        checkScreenWidth() {
+            // 窗口宽度小于1366px时默认折叠
+            if (window.innerWidth < 1366) {
+                this.isCollapse = true
+            }
+        },
+        handleResize() {
+            // 响应式适配：窗口宽度变化时自动折叠/展开
+            if (window.innerWidth < 1366 && !this.isCollapse) {
+                this.isCollapse = true
+                localStorage.setItem('sidebar_collapse', 'true')
+            }
+        },
+        handleCommand(command) {
+            if (command === 'logout') {
+                this.handleLogout()
+            }
+        },
+        // 跳转到租户设计模块
+        goToTenantDesign() {
+            this.$router.push({ path: '/tenant-design/home' })
+        },
+        // 返回工作台
+        goToDashboard() {
+            this.$router.push({ path: '/dashboard' })
+        },
+        handleLogout() {
+            this.$confirm('确定要退出登录吗？', '提示', {
+                confirmButtonText: '确定',
+                cancelButtonText: '取消',
+                type: 'warning',
+                customClass: 'modern-confirm'
+            }).then(() => {
+                this.$store.dispatch('logout')
+            }).catch(() => { })
+        }
+    }
+}
+</script>
+
+<style scoped>
+/* ============ 明亮主题 CSS 变量 ============ */
+.layout-container {
+    height: 100vh;
+}
+
+.el-container {
+    height: 100%;
+}
+
+/* 侧边栏样式 - 科技感 */
+.sidebar {
+    background: #F8FAFC !important;
+    overflow-x: hidden;
+    transition: width 0.25s ease-in-out;
+    box-shadow: none;
+    position: relative;
+    border-right: 1px solid #E5E6EB;
+}
+
+.sidebar.is-collapsed {
+    width: 64px !important;
+}
+
+/* Logo样式 - 现代简洁白 */
+.sidebar-logo {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    color: #1D2129 !important;
+    background: rgba(255, 255, 255, 0.95) !important;
+    cursor: pointer;
+    transition: all 0.25s ease-in-out;
+    gap: 12px;
+    border-bottom: 1px solid #E5E7EB;
+}
+
+.sidebar-logo.is-collapsed {
+    padding: 0;
+    justify-content: center;
+}
+
+.sidebar-logo .logo-text {
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 1;
+    transition: opacity 0.25s ease-in-out, width 0.25s ease-in-out;
+    overflow: hidden;
+    color: #1D2129 !important;
+}
+
+.sidebar-logo.is-collapsed .logo-text {
+    opacity: 0;
+    width: 0;
+}
+
+.logo-icon-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, #1677FF 0%, #4096FF 100%);
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.logo-icon-wrapper i {
+    font-size: 18px;
+    color: #FFFFFF;
+}
+
+/* 折叠按钮 - 科技感 */
+.sidebar-collapse-btn {
+    position: absolute;
+    top: 68px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    cursor: pointer;
+    color: #1677FF;
+    background: rgba(22, 119, 255, 0.1);
+    transition: all 0.2s ease;
+    z-index: 10;
+}
+
+.sidebar-collapse-btn:hover {
+    background: rgba(22, 93, 255, 0.2);
+    color: #00C6FF;
+}
+
+.sidebar-collapse-btn i {
+    font-size: 12px;
+    transition: transform 0.2s ease;
+}
+
+.sidebar-collapse-btn.is-collapsed i {
+    transform: rotate(180deg);
+}
+
+/* 滚动条 */
+.sidebar-scrollbar {
+    height: calc(100vh - 100px);
+    margin-top: 8px;
+}
+
+.sidebar-scrollbar>>>.el-scrollbar__wrap {
+    overflow-x: hidden;
+}
+
+/* 菜单样式 - 科技感 */
+.el-menu-vertical {
+    border-right: none;
+    background: transparent !important;
+}
+
+.el-menu-vertical:not(.el-menu--collapse) {
+    width: 220px;
+}
+
+/* 菜单项样式 - 灰色主题 */
+::v-deep .el-menu-item,
+::v-deep .el-submenu__title {
+    height: 48px !important;
+    line-height: 48px !important;
+    margin: 4px 8px !important;
+    padding: 0 16px !important;
+    border-radius: 6px !important;
+    transition: all 0.2s ease;
+    color: #4E5969 !important;
+}
+
+::v-deep .el-menu-item:hover,
+::v-deep .el-submenu__title:hover {
+    background: #f5f7fa !important;
+    color: #165DFF !important;
+}
+
+::v-deep .el-menu-item.is-active,
+::v-deep .el-submenu.is-active>.el-submenu__title {
+    background: #f5f7fa !important;
+    color: #165DFF !important;
+    font-weight: 600;
+    position: relative;
+}
+
+/* 左侧蓝色高亮条 */
+::v-deep .el-menu-item.is-active::before,
+::v-deep .el-submenu.is-active>.el-submenu__title::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background: linear-gradient(180deg, #165DFF 0%, #4096FF 100%);
+    border-radius: 0 2px 2px 0;
+}
+
+::v-deep .el-menu-item .el-icon,
+::v-deep .el-submenu__title .el-icon {
+    font-size: 16px !important;
+    margin-right: 12px !important;
+    color: #86909C !important;
+    transition: color 0.2s ease;
+}
+
+::v-deep .el-menu-item.is-active .el-icon,
+::v-deep .el-submenu.is-active>.el-submenu__title .el-icon {
+    color: #165DFF !important;
+}
+
+/* 一级菜单加粗 */
+::v-deep .el-menu>.el-menu-item,
+::v-deep .el-menu>.el-submenu>.el-submenu__title {
+    font-weight: 600;
+    font-size: 15px;
+}
+
+/* 子菜单常规字重 */
+::v-deep .el-menu--inline .el-menu-item {
+    font-weight: 400 !important;
+    font-size: 14px !important;
+}
+
+/* 子菜单缩进 */
+::v-deep .el-menu .el-menu--inline .el-menu-item {
+    padding-left: 48px !important;
+}
+
+::v-deep .el-menu .el-menu--inline .el-menu--inline .el-menu-item {
+    padding-left: 72px !important;
+}
+
+::v-deep .el-menu .el-menu--inline .el-menu--inline .el-menu--inline .el-menu-item {
+    padding-left: 96px !important;
+}
+
+/* 箭头样式 */
+::v-deep .el-submenu__arrow {
+    right: 12px !important;
+    font-size: 12px !important;
+    color: #86909C !important;
+    transition: transform 0.2s ease !important;
+}
+
+::v-deep .el-submenu.is-opened>.el-submenu__title .el-submenu__arrow {
+    transform: rotate(90deg) !important;
+    color: #165DFF !important;
+}
+
+::v-deep .el-submenu.is-opened>.el-submenu__title {
+    color: #4E5969 !important;
+    font-weight: 600;
+}
+
+/* 头部样式 - 现代简洁白 */
+.header {
+    background: rgba(255, 255, 255, 0.95) !important;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    padding: 0 20px;
+    height: 56px;
+    transition: all 0.3s ease;
+    border-bottom: 1px solid #E5E7EB;
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.collapse-btn {
+    background: #F5F7FA !important;
+    border: 1px solid #E5E7EB !important;
+    color: #4E5969 !important;
+    padding: 8px;
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.collapse-btn:hover {
+    background: #F0F7FF !important;
+    border-color: #1677FF !important;
+    color: #1677FF !important;
+}
+
+.module-select {
+    width: 180px;
+}
+
+::v-deep .module-select .el-input__inner {
+    border-radius: 8px;
+    border: 1px solid #E5E7EB;
+    background: #F5F7FA;
+    color: #4E5969;
+    height: 36px;
+    padding: 0 12px;
+}
+
+::v-deep .module-select .el-input__inner::placeholder {
+    color: #4E5969;
+}
+
+::v-deep .module-select .el-input .el-input__suffix i {
+    color: #86909C !important;
+    transition: all 0.2s ease;
+}
+
+::v-deep .module-select:hover .el-input__inner {
+    border-color: #1677FF;
+}
+
+::v-deep .module-select:hover .el-input .el-input__suffix i {
+    color: #1677FF !important;
+}
+
+.module-label {
+    font-weight: 500;
+    color: #4E5969;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: #F5F7FA;
+    border-radius: 8px;
+    border: 1px solid #E5E7EB;
+    height: 36px;
+}
+
+.module-label i {
+    color: #4E5969;
+    transition: all 0.2s ease;
+}
+
+.module-label:hover {
+    background: #F0F7FF;
+    border-color: #1677FF;
+    color: #1677FF;
+}
+
+.module-label:hover i {
+    color: #1677FF;
+}
+
+/* 右侧用户信息 */
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* 租户设计模块快捷入口：静态导航项样式（无下拉、无按钮感） */
+.product-nav-item {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 16px;
+    background: transparent;
+    color: #1D2129;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 0;
+}
+
+/* 图标样式 */
+.product-nav-icon {
+    font-size: 16px;
+    color: #4E5969;
+    margin-right: 8px;
+    transition: color 0.2s ease;
+}
+
+/* 文字样式 */
+.product-nav-text {
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 0.2s ease;
+}
+
+/* Hover态：融合导航栏的hover效果 */
+.product-nav-item:hover {
+    background-color: #F5F7FA;
+    color: #165DFF;
+}
+
+.product-nav-item:hover .product-nav-icon {
+    color: #165DFF;
+}
+
+/* 返回工作台：静态导航项样式（轻量型，与导航栏融合） */
+.back-workbench-item {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 16px;
+    background: transparent;
+    color: #1D2129;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 0;
+}
+
+/* 图标样式 */
+.back-workbench-icon {
+    font-size: 16px;
+    color: #4E5969;
+    margin-right: 8px;
+    transition: color 0.2s ease;
+}
+
+/* 文字样式 */
+.back-workbench-text {
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 0.2s ease;
+}
+
+/* Hover态 */
+.back-workbench-item:hover {
+    background-color: #F5F7FA;
+    color: #165DFF;
+}
+
+.back-workbench-item:hover .back-workbench-icon {
+    color: #165DFF;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    padding: 4px 12px;
+    border-radius: 20px;
+    background: #F5F7FA;
+    border: 1px solid #E5E7EB;
+    transition: all 0.2s ease;
+    height: 36px;
+}
+
+.user-info:hover {
+    background: #F0F7FF;
+    border-color: #1677FF;
+}
+
+.user-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: linear-gradient(135deg, #1677FF 0%, #4096FF 100%);
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(22, 119, 255, 0.15);
+}
+
+.user-avatar i {
+    font-size: 14px;
+    color: #fff;
+}
+
+.username {
+    color: #1D2129 !important;
+    font-weight: 500;
+    font-size: 14px;
+}
+
+/* 主内容区 */
+.main-content {
+    background: #F5F7FA;
+    padding: 24px;
+    min-height: calc(100vh - 60px);
+}
+
+/* 页面切换动画 */
+.fade-in-enter-active,
+.fade-in-leave-active {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.fade-in-enter,
+.fade-in-leave-to {
+    opacity: 0;
+    transform: translateY(10px);
+}
+
+/* 淡入淡出动画 */
+.fade-enter-active,
+.fade-leave-active {
+    transition: opacity 0.2s ease;
+}
+
+.fade-enter,
+.fade-leave-to {
+    opacity: 0;
+}
+
+/* 下拉菜单样式 */
+.el-dropdown-menu {
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    border: none;
+    padding: 8px;
+}
+
+.el-dropdown-menu__item {
+    border-radius: 4px;
+    padding: 8px 16px;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.el-dropdown-menu__item:hover {
+    background: #F8F9FA;
+    color: #3672E0;
+}
+
+.el-dropdown-menu__item i {
+    font-size: 14px;
+}
+
+/* 响应式适配 */
+@media screen and (max-width: 1366px) {
+    .sidebar {
+        width: 64px !important;
+    }
+
+    .sidebar-logo {
+        padding: 0;
+        justify-content: center;
+    }
+
+    .sidebar-logo .logo-text {
+        opacity: 0;
+        width: 0;
+    }
+
+    .sidebar-collapse-btn {
+        display: none;
+    }
+
+    ::v-deep .el-menu-item,
+    ::v-deep .el-submenu__title {
+        padding: 0 12px !important;
+        justify-content: center;
+    }
+
+    ::v-deep .el-menu .el-menu--inline .el-menu-item {
+        padding-left: 12px !important;
+    }
+}
+</style>

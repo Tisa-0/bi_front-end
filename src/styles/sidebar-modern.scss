@@ -1,0 +1,329 @@
+/* 侧边栏现代化样式 - sidebar-modern.scss */
+/* 基于 Vue2 + ElementUI 的深度样式覆盖 */
+
+/* ============ CSS 变量定义 ============ */
+$sidebar-bg: linear-gradient(180deg, #1E293B 0%, #141E30 100%);
+$sidebar-active-color: #38BDF8;
+$sidebar-text-color: #94A3B8;
+$sidebar-hover-bg: rgba(255, 255, 255, 0.03);
+$sidebar-active-border: linear-gradient(180deg, #38BDF8 0%, #0EA5E9 100%);
+$sidebar-width: 220px;
+$sidebar-collapsed-width: 64px;
+$sidebar-level-dot: #64748B;
+$sidebar-divider: rgba(255, 255, 255, 0.05);
+
+/* ============ 布局容器 ============ */
+.sidebar-container {
+  background: $sidebar-bg !important;
+  transition: width 0.25s ease-in-out;
+  overflow: hidden;
+
+  &.is-collapsed {
+    width: $sidebar-collapsed-width !important;
+  }
+}
+
+/* ============ Logo 区域 ============ */
+.sidebar-logo {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border-bottom: 1px solid $sidebar-divider;
+  transition: all 0.25s ease-in-out;
+
+  .logo-icon {
+    font-size: 24px;
+    background: linear-gradient(135deg, $sidebar-active-color 0%, #0EA5E9 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .logo-text {
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    margin-left: 12px;
+    white-space: nowrap;
+    opacity: 1;
+    transition: opacity 0.25s ease-in-out;
+  }
+
+  &.is-collapsed {
+    .logo-text {
+      opacity: 0;
+      width: 0;
+      overflow: hidden;
+    }
+  }
+}
+
+/* ============ 折叠按钮 ============ */
+.sidebar-collapse-btn {
+  position: absolute;
+  top: 20px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  cursor: pointer;
+  color: $sidebar-text-color;
+  transition: all 0.2s ease;
+  z-index: 10;
+
+  &:hover {
+    background: $sidebar-hover-bg;
+    color: #fff;
+  }
+
+  .el-icon {
+    font-size: 18px;
+    transition: transform 0.25s ease-in-out;
+  }
+
+  &.is-collapsed .el-icon {
+    transform: rotate(180deg);
+  }
+}
+
+/* ============ 菜单样式覆盖 ============ */
+::v-deep .el-menu {
+  border: none !important;
+  background: transparent !important;
+}
+
+::v-deep .el-menu-vertical {
+  background: transparent !important;
+}
+
+::v-deep .el-menu-item,
+::v-deep .el-submenu__title {
+  height: 44px !important;
+  line-height: 44px !important;
+  color: $sidebar-text-color !important;
+  font-family: 'Microsoft YaHei', sans-serif;
+  transition: all 0.2s ease;
+}
+
+/* ============ 一级菜单（根节点） ============ */
+::v-deep .el-menu-item,
+::v-deep .el-submenu__title {
+  padding: 0 16px !important;
+  margin: 4px 8px !important;
+  border-radius: 6px !important;
+
+  &:hover {
+    background: $sidebar-hover-bg !important;
+    color: #fff !important;
+  }
+
+  /* 图标样式 */
+  .el-icon {
+    font-size: 16px !important;
+    margin-right: 12px !important;
+    color: inherit !important;
+    transition: color 0.2s ease;
+  }
+
+  /* 选中状态 */
+  &.is-active,
+  &.is-opened {
+    color: $sidebar-active-color !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+
+    .el-icon {
+      color: $sidebar-active-color !important;
+    }
+  }
+}
+
+/* ============ 选中高亮边框 ============ */
+::v-deep .el-menu-item.is-active,
+::v-deep .el-submenu.is-active > .el-submenu__title {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 24px;
+    background: $sidebar-active-border;
+    border-radius: 0 2px 2px 0;
+  }
+}
+
+/* ============ 子菜单缩进 ============ */
+::v-deep .el-menu--collapse {
+  .el-menu-item,
+  .el-submenu__title {
+    padding: 0 12px !important;
+    justify-content: center;
+  }
+}
+
+::v-deep .el-menu .el-menu--inline {
+  /* 二级菜单 */
+  .el-menu-item {
+    padding-left: 48px !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+
+    /* 三级及以上菜单 */
+    .el-menu--inline {
+      .el-menu-item {
+        padding-left: 72px !important;
+
+        .el-menu--inline .el-menu-item {
+          padding-left: 96px !important;
+        }
+      }
+    }
+  }
+}
+
+/* ============ 无限层级小圆点标识 ============ */
+::v-deep .el-menu--inline {
+  > .el-menu-item.level-3,
+  > .el-menu-item.level-4,
+  > .el-menu-item.level-5 {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 32px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 4px;
+      height: 4px;
+      background: $sidebar-level-dot;
+      border-radius: 50%;
+    }
+  }
+
+  .el-menu--inline {
+    > .el-menu-item.level-3,
+    > .el-menu-item.level-4,
+    > .el-menu-item.level-5 {
+      &::after {
+        left: 56px;
+      }
+    }
+
+    .el-menu--inline > .el-menu-item.level-3,
+    .el-menu--inline > .el-menu-item.level-4 {
+      &::after {
+        left: 80px;
+      }
+    }
+  }
+}
+
+/* ============ 展开/收起箭头 ============ */
+::v-deep .el-submenu__arrow {
+  right: 12px !important;
+  font-size: 12px !important;
+  color: $sidebar-text-color !important;
+  transition: transform 0.25s ease-in-out !important;
+
+  &::before {
+    content: '' !important;
+    display: none !important;
+  }
+
+  /* 使用自定义箭头 */
+  &::after {
+    content: '';
+    display: block;
+    width: 0;
+    height: 0;
+    border-left: 4px solid currentColor;
+    border-top: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+    transform: rotate(0deg);
+  }
+}
+
+::v-deep .el-submenu.is-opened > .el-submenu__title .el-submenu__arrow {
+  transform: rotate(90deg) !important;
+}
+
+/* ============ 分割线 ============ */
+::v-deep .menu-divider {
+  height: 1px;
+  background: $sidebar-divider;
+  margin: 8px 16px;
+}
+
+/* ============ Tooltip 样式 ============ */
+::v-deep .el-tooltip__popper {
+  background: #1E293B !important;
+  border: 1px solid #334155 !important;
+  color: #fff !important;
+
+  .el-tooltip__arrow::before {
+    background: #1E293B !important;
+    border-color: #334155 !important;
+  }
+}
+
+/* ============ 响应式适配 ============ */
+@media screen and (max-width: 1366px) {
+  .sidebar-container {
+    width: $sidebar-collapsed-width !important;
+  }
+
+  .sidebar-logo .logo-text {
+    opacity: 0;
+    width: 0;
+    overflow: hidden;
+  }
+
+  ::v-deep .el-menu-item,
+  ::v-deep .el-submenu__title {
+    padding: 0 12px !important;
+    justify-content: center;
+  }
+
+  ::v-deep .el-menu .el-menu--inline .el-menu-item {
+    padding-left: 12px !important;
+  }
+}
+
+/* ============ 动画过渡 ============ */
+.sidebar-container,
+.sidebar-logo,
+.sidebar-collapse-btn,
+::v-deep .el-menu-item,
+::v-deep .el-submenu__title,
+::v-deep .el-submenu__arrow {
+  transition: all 0.25s ease-in-out !important;
+}
+
+/* ============ 滚动条美化 ============ */
+.sidebar-scrollbar {
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  }
+}

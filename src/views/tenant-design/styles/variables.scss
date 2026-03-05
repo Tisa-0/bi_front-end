@@ -1,0 +1,21 @@
+/**
+ * tenant-design 统一样式配置
+ * 继承主项目样式变量，保持视觉风格一致
+ */
+.tenant-design-container {
+  /* 使用主项目样式变量 */
+  --primary-color: #1677FF;
+  --primary-light: rgba(22, 119, 255, 0.1);
+  --primary-lighter: rgba(22, 119, 255, 0.05);
+  --text-primary: #334155;
+  --text-secondary: #64748b;
+  --text-placeholder: #94a3b8;
+  --bg-page: #f5f7fa;
+  --bg-card: #ffffff;
+  --border-light: #e5e7eb;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.08);
+}

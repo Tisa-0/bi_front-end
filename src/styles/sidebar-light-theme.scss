@@ -1,0 +1,451 @@
+/* 侧边栏明亮主题样式 - sidebar-light-theme.scss */
+/* 2025年主流明亮轻量主题，与右侧白色主内容区视觉一体化 */
+/* 基于 Vue2 + ElementUI 的深度样式覆盖 */
+
+/* ============ CSS 变量定义 ============ */
+:root {
+  --sidebar-light-bg: #FFFFFF;
+  --sidebar-light-border: #E5E7EB;
+  --sidebar-light-text: #334155;
+  --sidebar-light-active-text: #3672E0;
+  --sidebar-light-active-bg: #EEF2FF;
+  --sidebar-light-hover-text: #1E293B;
+  --sidebar-light-hover-bg: #F8FAFC;
+  --sidebar-light-split: #F3F4F6;
+  --sidebar-light-icon: #64748B;
+  --sidebar-light-arrow: #94A3B8;
+  --sidebar-light-level-dot: #D1D5DB;
+  --sidebar-light-header-bg: #3672E0;
+  --sidebar-light-tooltip-bg: #334155;
+  --sidebar-width: 220px;
+  --sidebar-collapsed-width: 64px;
+}
+
+/* ============ 布局容器 ============ */
+.sidebar-container {
+  background: var(--sidebar-light-bg) !important;
+  border-right: 1px solid var(--sidebar-light-border);
+  transition: width 0.25s ease-in-out;
+  overflow: hidden;
+  box-shadow: none;
+
+  &.is-collapsed {
+    width: var(--sidebar-collapsed-width) !important;
+  }
+}
+
+/* ============ Logo 区域 ============ */
+.sidebar-logo {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  background-color: var(--sidebar-light-header-bg) !important;
+  color: #FFFFFF !important;
+  cursor: pointer;
+  transition: all 0.25s ease-in-out;
+  gap: 12px;
+  border-bottom: none;
+
+  .logo-icon-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    width: 36px;
+    height: 36px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    flex-shrink: 0;
+
+    i {
+      font-size: 18px;
+      color: #FFFFFF;
+    }
+  }
+
+  .logo-text {
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 1;
+    transition: opacity 0.25s ease-in-out, width 0.25s ease-in-out;
+    overflow: hidden;
+    color: #FFFFFF !important;
+  }
+
+  &.is-collapsed {
+    padding: 0;
+    justify-content: center;
+
+    .logo-text {
+      opacity: 0;
+      width: 0;
+    }
+  }
+}
+
+/* ============ 折叠按钮 ============ */
+.sidebar-collapse-btn {
+  position: absolute;
+  top: 68px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.15);
+  transition: all 0.2s ease;
+  z-index: 10;
+
+  &:hover {
+    background: #E0F2FE;
+    color: var(--sidebar-light-active-text);
+  }
+
+  i {
+    font-size: 12px;
+    transition: transform 0.25s ease-in-out;
+  }
+
+  &.is-collapsed i {
+    transform: rotate(180deg);
+  }
+}
+
+/* ============ 菜单样式覆盖 ============ */
+::v-deep .el-menu {
+  border: none !important;
+  background: transparent !important;
+}
+
+::v-deep .el-menu-vertical {
+  background: transparent !important;
+  border-right: none;
+}
+
+::v-deep .el-menu-vertical:not(.el-menu--collapse) {
+  width: var(--sidebar-width);
+}
+
+/* ============ 菜单项基础样式 ============ */
+::v-deep .el-menu-item,
+::v-deep .el-submenu__title {
+  height: 44px !important;
+  line-height: 44px !important;
+  margin: 4px 8px !important;
+  padding: 0 16px !important;
+  border-radius: 6px !important;
+  color: var(--sidebar-light-text) !important;
+  font-family: 'Microsoft YaHei', sans-serif;
+  transition: all 0.25s ease-in-out;
+
+  /* 图标样式 */
+  .el-icon {
+    font-size: 16px !important;
+    margin-right: 12px !important;
+    color: var(--sidebar-light-icon) !important;
+    transition: color 0.25s ease-in-out;
+  }
+
+  /* Hover 状态 */
+  &:hover {
+    background: var(--sidebar-light-hover-bg) !important;
+    color: var(--sidebar-light-hover-text) !important;
+
+    .el-icon {
+      color: var(--sidebar-light-hover-text) !important;
+    }
+  }
+
+  /* 一级菜单标题加粗 */
+  &:not(.el-menu--inline .el-menu-item) {
+    font-weight: 600;
+    font-size: 15px;
+  }
+}
+
+/* ============ 子菜单样式（常规字重） ============ */
+::v-deep .el-menu--inline .el-menu-item {
+  font-weight: 400 !important;
+  font-size: 14px !important;
+}
+
+/* ============ 选中状态 ============ */
+::v-deep .el-menu-item.is-active,
+::v-deep .el-submenu.is-active > .el-submenu__title {
+  background: var(--sidebar-light-active-bg) !important;
+  color: var(--sidebar-light-active-text) !important;
+  font-weight: 600;
+
+  .el-icon {
+    color: var(--sidebar-light-active-text) !important;
+  }
+
+  /* 移除左侧高亮边框，改为整行背景色 */
+  position: relative;
+}
+
+/* ============ 已展开菜单样式 ============ */
+::v-deep .el-submenu.is-opened > .el-submenu__title {
+  color: var(--sidebar-light-text) !important;
+  font-weight: 600;
+
+  .el-icon {
+    color: var(--sidebar-light-icon) !important;
+  }
+
+  &:hover {
+    background: var(--sidebar-light-hover-bg) !important;
+    color: var(--sidebar-light-hover-text) !important;
+  }
+}
+
+/* ============ 子菜单缩进 ============ */
+::v-deep .el-menu--collapse {
+  .el-menu-item,
+  .el-submenu__title {
+    padding: 0 12px !important;
+    justify-content: center;
+  }
+}
+
+::v-deep .el-menu .el-menu--inline {
+  /* 二级菜单 */
+  .el-menu-item {
+    padding-left: 48px !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+
+    /* 三级菜单 */
+    .el-menu--inline {
+      .el-menu-item {
+        padding-left: 72px !important;
+
+        /* 四级及以上菜单 */
+        .el-menu--inline .el-menu-item {
+          padding-left: 96px !important;
+        }
+      }
+    }
+  }
+}
+
+/* ============ 无限层级小圆点标识 ============ */
+/* 三级及以上菜单，图标左侧添加实心小圆点 */
+::v-deep .el-menu--inline {
+  /* 二级菜单中的三级菜单 */
+  > .el-menu-item:not(.el-menu-item--readonly) {
+    position: relative;
+
+    /* 通过 padding-left 判断是否为三级菜单 */
+    &[style*="padding-left: 72px"],
+    &[style*="padding-left: 96px"] {
+      &::before {
+        content: '';
+        position: absolute;
+        left: 56px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 4px;
+        height: 4px;
+        background: var(--sidebar-light-level-dot);
+        border-radius: 50%;
+      }
+    }
+  }
+
+  /* 更深层级的圆点位置 */
+  .el-menu--inline {
+    > .el-menu-item {
+      &[style*="padding-left: 96px"] {
+        &::before {
+          left: 80px;
+        }
+      }
+    }
+  }
+}
+
+/* ============ 展开/收起箭头 ============ */
+::v-deep .el-submenu__arrow {
+  right: 12px !important;
+  font-size: 12px !important;
+  color: var(--sidebar-light-arrow) !important;
+  transition: transform 0.2s ease-in-out !important;
+
+  &::before {
+    content: '' !important;
+    display: none !important;
+  }
+
+  /* 使用自定义箭头 */
+  &::after {
+    content: '';
+    display: block;
+    width: 0;
+    height: 0;
+    border-left: 4px solid currentColor;
+    border-top: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+    transform: rotate(0deg);
+  }
+}
+
+::v-deep .el-submenu.is-opened > .el-submenu__title .el-submenu__arrow {
+  transform: rotate(90deg) !important;
+  color: var(--sidebar-light-active-text) !important;
+}
+
+/* ============ 分割线 ============ */
+::v-deep .menu-divider {
+  height: 1px;
+  background: var(--sidebar-light-split);
+  margin: 8px 16px;
+}
+
+/* ============ Tooltip 样式 ============ */
+::v-deep .el-tooltip__popper {
+  background: var(--sidebar-light-tooltip-bg) !important;
+  border: 1px solid var(--sidebar-light-tooltip-bg) !important;
+  color: #FFFFFF !important;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+
+  .el-tooltip__arrow::before {
+    background: var(--sidebar-light-tooltip-bg) !important;
+    border-color: var(--sidebar-light-tooltip-bg) !important;
+  }
+}
+
+/* ============ 滚动条美化 ============ */
+.sidebar-scrollbar {
+  height: calc(100vh - 100px);
+  margin-top: 8px;
+
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--sidebar-light-split);
+    border-radius: 2px;
+
+    &:hover {
+      background: #E5E7EB;
+    }
+  }
+}
+
+::v-deep .el-scrollbar__wrap {
+  overflow-x: hidden;
+}
+
+/* ============ 响应式适配 ============ */
+@media screen and (max-width: 1366px) {
+  .sidebar-container {
+    width: var(--sidebar-collapsed-width) !important;
+  }
+
+  .sidebar-logo {
+    padding: 0;
+    justify-content: center;
+
+    .logo-text {
+      opacity: 0;
+      width: 0;
+      overflow: hidden;
+    }
+  }
+
+  .sidebar-collapse-btn {
+    display: none;
+  }
+
+  ::v-deep .el-menu-item,
+  ::v-deep .el-submenu__title {
+    padding: 0 12px !important;
+    justify-content: center;
+  }
+
+  ::v-deep .el-menu .el-menu--inline .el-menu-item {
+    padding-left: 12px !important;
+  }
+}
+
+/* ============ 动画过渡 ============ */
+.sidebar-container,
+.sidebar-logo,
+.sidebar-collapse-btn,
+::v-deep .el-menu-item,
+::v-deep .el-submenu__title,
+::v-deep .el-submenu__arrow {
+  transition: all 0.25s ease-in-out !important;
+}
+
+/* ============ 修复 ElementUI 菜单激活颜色 ============ */
+::v-deep .el-menu-item,
+::v-deep .el-submenu__title {
+  &.is-active {
+    color: var(--sidebar-light-active-text) !important;
+  }
+}
+
+::v-deep .el-menu-item.is-active .el-icon,
+::v-deep .el-submenu.is-active > .el-submenu__title .el-icon {
+  color: var(--sidebar-light-active-text) !important;
+}
+
+/* ============ 折叠时仅显示图标 ============ */
+::v-deep .el-menu--collapse {
+  .el-menu-item,
+  .el-submenu__title {
+    .el-icon {
+      margin-right: 0 !important;
+    }
+
+    span {
+      display: none;
+    }
+  }
+
+  .el-submenu {
+    .el-submenu__title {
+      .el-icon {
+        margin-right: 0 !important;
+      }
+
+      span {
+        display: none;
+      }
+    }
+  }
+}
+
+/* ============ 修复 submenu 展开时的箭头颜色 ============ */
+::v-deep .el-submenu__title:hover {
+  background: var(--sidebar-light-hover-bg) !important;
+}
+
+/* ============ 修复侧边栏整体背景 ============ */
+.sidebar {
+  background: var(--sidebar-light-bg) !important;
+  overflow-x: hidden;
+  transition: width 0.25s ease-in-out;
+  box-shadow: none;
+  position: relative;
+
+  &.is-collapsed {
+    width: var(--sidebar-collapsed-width) !important;
+  }
+}

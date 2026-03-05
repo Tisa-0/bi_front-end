@@ -1,0 +1,432 @@
+/* 科技感主题样式 - tech-theme.scss */
+/* 未来感、数据可视化、专业感的企业级SaaS后台风格 */
+
+/* ============ CSS 变量定义 ============ */
+:root {
+  /* 主色调 - 柔和浅蓝 */
+  --tech-primary: linear-gradient(90deg, #1677FF 0%, #4096FF 100%);
+  --tech-primary-color: #1677FF;
+  --tech-primary-light: #4096FF;
+  
+  /* 背景色 */
+  --tech-bg: #F5F7FA;
+  --tech-card-bg: #FFFFFF;
+  --tech-sidebar-bg: #F8FAFC;
+  
+  /* 文字颜色 */
+  --tech-text-primary: #1D2129;
+  --tech-text-secondary: #4E5969;
+  --tech-text-tertiary: #86909C;
+  
+  /* 边框/分割线 */
+  --tech-border: #E5E6EB;
+  --tech-border-focus: #1677FF;
+  
+  /* 状态色 */
+  --tech-success: linear-gradient(90deg, #00B42A 0%, #36D399 100%);
+  --tech-success-color: #00B42A;
+  --tech-warning: #FF7D00;
+  --tech-danger: #F53F3F;
+  --tech-info: #86909C;
+  
+  /* 阴影 */
+  --tech-card-shadow: 0 2px 12px 0 rgba(22, 119, 255, 0.08);
+  --tech-card-shadow-hover: 0 4px 16px 0 rgba(22, 119, 255, 0.15);
+  --tech-glow: 0 0 0 2px rgba(64, 150, 255, 0.3);
+  
+  /* 尺寸 */
+  --tech-sidebar-width: 220px;
+  --tech-sidebar-collapsed-width: 64px;
+  --tech-header-height: 56px;
+}
+
+/* ============ 全局样式 ============ */
+body {
+  background: var(--tech-bg);
+  color: var(--tech-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+}
+
+/* ============ 顶部导航栏 - 科技蓝渐变 ============ */
+.tech-header {
+  background: var(--tech-primary) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(22, 93, 255, 0.15);
+}
+
+.tech-header .el-button {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #FFFFFF !important;
+}
+
+.tech-header .el-button:hover {
+  background: rgba(255, 255, 255, 0.3) !important;
+}
+
+.tech-header .el-input__inner {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #FFFFFF !important;
+}
+
+.tech-header .el-input__inner::placeholder {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.tech-header .module-select .el-input__inner {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #FFFFFF !important;
+}
+
+.tech-header .user-info {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-radius: 8px;
+}
+
+.tech-header .user-avatar {
+  box-shadow: var(--tech-glow);
+}
+
+.tech-header .username {
+  color: #FFFFFF !important;
+}
+
+/* ============ 侧边栏 - 科技感 ============ */
+.tech-sidebar {
+  background: var(--tech-sidebar-bg) !important;
+  border-right: 1px solid var(--tech-border);
+}
+
+.tech-sidebar .sidebar-logo {
+  background: var(--tech-primary) !important;
+  border-bottom: none;
+}
+
+.tech-sidebar .sidebar-logo .logo-text {
+  color: #FFFFFF !important;
+}
+
+.tech-sidebar .sidebar-logo .logo-icon-wrapper {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: var(--tech-glow);
+}
+
+.tech-sidebar .sidebar-collapse-btn {
+  background: rgba(22, 93, 255, 0.1);
+  color: var(--tech-primary-color);
+}
+
+.tech-sidebar .sidebar-collapse-btn:hover {
+  background: rgba(22, 93, 255, 0.2);
+}
+
+/* 菜单项科技感样式 */
+.tech-sidebar ::v-deep .el-menu-item,
+.tech-sidebar ::v-deep .el-submenu__title {
+  color: var(--tech-text-secondary) !important;
+  border-bottom: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.tech-sidebar ::v-deep .el-menu-item:hover,
+.tech-sidebar ::v-deep .el-submenu__title:hover {
+  background: #F0F7FF !important;
+  color: var(--tech-primary-color) !important;
+}
+
+.tech-sidebar ::v-deep .el-menu-item.is-active,
+.tech-sidebar ::v-deep .el-submenu.is-active > .el-submenu__title {
+  background: #E6F7FF !important;
+  color: var(--tech-primary-color) !important;
+  font-weight: 600;
+  position: relative;
+}
+
+/* 左侧渐变高亮条 */
+.tech-sidebar ::v-deep .el-menu-item.is-active::before,
+.tech-sidebar ::v-deep .el-submenu.is-active > .el-submenu__title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: 100%;
+  background: var(--tech-primary);
+  border-radius: 0 2px 2px 0;
+}
+
+.tech-sidebar ::v-deep .el-menu-item .el-icon,
+.tech-sidebar ::v-deep .el-submenu__title .el-icon {
+  color: var(--tech-text-tertiary) !important;
+}
+
+.tech-sidebar ::v-deep .el-menu-item.is-active .el-icon,
+.tech-sidebar ::v-deep .el-submenu.is-active > .el-submenu__title .el-icon {
+  color: var(--tech-primary-color) !important;
+}
+
+/* 箭头旋转动画 */
+.tech-sidebar ::v-deep .el-submenu__arrow {
+  transition: transform 0.2s ease !important;
+}
+
+.tech-sidebar ::v-deep .el-submenu.is-opened > .el-submenu__title .el-submenu__arrow {
+  transform: rotate(90deg) !important;
+  color: var(--tech-primary-color) !important;
+}
+
+/* ============ 按钮样式 - 科技感 ============ */
+.tech-button-primary {
+  background: var(--tech-primary) !important;
+  border: none !important;
+  color: #FFFFFF !important;
+  border-radius: 6px !important;
+  transition: all 0.2s ease;
+}
+
+.tech-button-primary:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.3);
+  transform: scale(1.02);
+}
+
+.tech-button-primary:active {
+  transform: scale(0.98);
+}
+
+.tech-button-secondary {
+  background: transparent !important;
+  border: 1px solid var(--tech-primary-color) !important;
+  color: var(--tech-primary-color) !important;
+  border-radius: 6px !important;
+}
+
+.tech-button-secondary:hover {
+  background: #F0F7FF !important;
+}
+
+/* ============ 输入框 - 科技感 ============ */
+.tech-input {
+  border: 1px solid #C9CDD4 !important;
+  border-radius: 6px !important;
+  transition: all 0.2s ease;
+}
+
+.tech-input:focus {
+  border-color: var(--tech-primary-color) !important;
+  box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.1) !important;
+}
+
+/* ============ 表格 - 科技感 ============ */
+.tech-table ::v-deep .el-table__header th {
+  background: #F0F7FF !important;
+  color: var(--tech-primary-color) !important;
+  font-weight: 600;
+  border-bottom: 1px solid var(--tech-primary-color) !important;
+}
+
+.tech-table ::v-deep .el-table__header th:first-child {
+  border-left: 1px solid var(--tech-primary-color);
+}
+
+.tech-table ::v-deep .el-table__header th:last-child {
+  border-right: 1px solid var(--tech-primary-color);
+}
+
+.tech-table ::v-deep .el-table__row {
+  height: 48px !important;
+  transition: all 0.2s ease;
+}
+
+.tech-table ::v-deep .el-table__row--striped > td {
+  background: #FAFCFF !important;
+}
+
+.tech-table ::v-deep .el-table__row:hover > td {
+  background: #E6F7FF !important;
+}
+
+/* ============ 标签 - 胶囊式渐变 ============ */
+.tech-tag-success {
+  background: var(--tech-success) !important;
+  color: #FFFFFF !important;
+  border-radius: 12px !important;
+  padding: 4px 12px;
+  font-weight: 500;
+}
+
+.tech-tag-info {
+  background: #F0F1F3 !important;
+  color: var(--tech-text-secondary) !important;
+  border-radius: 12px !important;
+}
+
+/* ============ 卡片 - 科技感 ============ */
+.tech-card {
+  background: var(--tech-card-bg);
+  border-radius: 8px;
+  box-shadow: var(--tech-card-shadow);
+  transition: all 0.2s ease;
+}
+
+.tech-card:hover {
+  box-shadow: var(--tech-card-shadow-hover);
+  transform: translateY(-2px);
+}
+
+/* ============ 弹窗 - 滑入动画 ============ */
+.tech-dialog {
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+
+.tech-dialog ::v-deep .el-dialog__header {
+  background: linear-gradient(90deg, #F0F7FF 0%, #E6F7FF 100%);
+  border-bottom: 1px solid var(--tech-border);
+}
+
+.tech-dialog ::v-deep .el-dialog__title {
+  color: var(--tech-primary-color);
+  font-weight: 600;
+}
+
+.tech-dialog ::v-deep .el-dialog__body {
+  padding: 24px;
+}
+
+.tech-dialog ::v-deep .el-dialog__footer {
+  border-top: 1px solid var(--tech-border);
+}
+
+/* ============ 页面加载动画 ============ */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tech-fade-in {
+  animation: fadeInUp 0.3s ease-out;
+}
+
+/* ============ 骨架屏 ============ */
+.tech-skeleton {
+  background: linear-gradient(90deg, #F0F7FF 0%, #E6F7FF 50%, #F0F7FF 100%);
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s infinite;
+}
+
+@keyframes skeleton-loading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ============ 背景光效 ============ */
+.tech-bg-glow {
+  position: relative;
+}
+
+.tech-bg-glow::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 10% 20%, rgba(0, 198, 255, 0.05) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* ============ 数据卡片 ============ */
+.tech-data-card {
+  background: var(--tech-primary);
+  border-radius: 12px;
+  padding: 24px;
+  color: #FFFFFF;
+  position: relative;
+  overflow: hidden;
+}
+
+.tech-data-card::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -50%;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, transparent 70%);
+}
+
+.tech-data-card .data-value {
+  font-size: 32px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.tech-data-card .data-label {
+  font-size: 14px;
+  opacity: 0.9;
+}
+
+/* ============ 脉冲动画 ============ */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.tech-pulse {
+  animation: pulse 2s infinite;
+}
+
+/* ============ 操作按钮 ============ */
+.tech-action-btn {
+  padding: 4px 8px;
+  font-size: 12px;
+  transition: all 0.2s ease;
+  border-radius: 4px;
+}
+
+.tech-action-btn:hover {
+  transform: scale(1.05);
+  background: #F0F7FF;
+}
+
+/* ============ 下拉菜单 ============ */
+.tech-dropdown-menu {
+  border-radius: 8px !important;
+  box-shadow: var(--tech-card-shadow-hover) !important;
+  border: 1px solid var(--tech-border) !important;
+}
+
+.tech-dropdown-menu ::v-deep .el-dropdown-menu__item:hover {
+  background: #F0F7FF !important;
+  color: var(--tech-primary-color) !important;
+}
+
+/* ============ 分页 ============ */
+.tech-pagination ::v-deep .el-pagination.is-background .el-pager li:not(.disabled).active {
+  background: var(--tech-primary) !important;
+}
+
+/* ============ 响应式适配 ============ */
+@media screen and (max-width: 1366px) {
+  .tech-sidebar {
+    width: var(--tech-sidebar-collapsed-width) !important;
+  }
+}

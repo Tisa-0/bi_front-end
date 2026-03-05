@@ -1,0 +1,980 @@
+<template>
+    <div class="user-management">
+        <!-- 搜索栏 -->
+        <div class="search-bar">
+            <el-form :inline="true" :model="searchForm" class="search-form">
+                <el-form-item label="模块">
+                    <el-select v-model="searchForm.moduleCode" placeholder="请选择模块" @change="handleModuleChange" clearable>
+                        <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="用户名">
+                    <el-input v-model="searchForm.username" placeholder="请输入用户名" clearable
+                        @keyup.enter.native="handleSearch"></el-input>
+                </el-form-item>
+                <el-form-item>
+                    <el-button type="primary" icon="el-icon-search" @click="handleSearch">搜索</el-button>
+                    <el-button icon="el-icon-refresh" @click="handleReset">重置</el-button>
+                </el-form-item>
+            </el-form>
+        </div>
+
+        <!-- 卡片容器 -->
+        <div class="card-container">
+            <div class="card-header">
+                <span class="card-title">
+                    <i class="el-icon-user"></i>
+                    用户管理
+                </span>
+                <el-button type="primary" icon="el-icon-plus" @click="handleAdd" class="add-btn">新增用户</el-button>
+            </div>
+
+            <!-- 表格 -->
+            <el-table :data="tableData" v-loading="tableLoading" class="modern-table" stripe>
+                <el-table-column prop="id" label="ID" width="80"></el-table-column>
+                <el-table-column prop="username" label="用户名" min-width="120"></el-table-column>
+                <el-table-column prop="status" label="状态" width="100">
+                    <template slot-scope="scope">
+                        <span
+                            :class="['status-tag', scope.row.status === 1 ? 'status-tag--active' : 'status-tag--inactive']">
+                            {{ scope.row.status === 1 ? '启用' : '禁用' }}
+                        </span>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="createTime" label="创建时间" min-width="180"></el-table-column>
+                <el-table-column label="操作" width="340" fixed="right">
+                    <template slot-scope="scope">
+                        <div class="table-actions">
+                            <el-button size="mini" type="text" icon="el-icon-edit"
+                                @click="handleEdit(scope.row)">编辑</el-button>
+                            <el-button size="mini" type="text" icon="el-icon-s-tools"
+                                @click="handleManageAsset(scope.row)">资产管理</el-button>
+                            <el-button size="mini" type="text" icon="el-icon-key"
+                                @click="handleBindRole(scope.row)">绑定角色</el-button>
+                            <el-button size="mini" type="text" icon="el-icon-delete" class="delete-btn"
+                                @click="handleDelete(scope.row)">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+            <!-- 分页 -->
+            <div class="pagination-container">
+                <el-pagination @size-change="handleSizeChange" @current-change="handleCurrentChange"
+                    :current-page="pageNum" :page-sizes="[10, 20, 50, 100]" :page-size="pageSize"
+                    layout="total, sizes, prev, pager, next, jumper" :total="total" background>
+                </el-pagination>
+            </div>
+        </div>
+
+        <!-- 新增/编辑弹窗 -->
+        <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="500px" class="modern-dialog"
+            :close-on-click-modal="false" @closed="handleDialogClosed">
+            <el-form :model="form" :rules="rules" ref="form" label-width="80px" class="modern-form">
+                <el-form-item label="用户名" prop="username">
+                    <el-input v-model="form.username" placeholder="请输入用户名"></el-input>
+                </el-form-item>
+                <el-form-item label="密码" prop="password" v-if="dialogType === 'add'">
+                    <el-input v-model="form.password" type="password" placeholder="请输入密码" show-password></el-input>
+                </el-form-item>
+                <el-form-item label="状态" prop="status">
+                    <el-radio-group v-model="form.status">
+                        <el-radio :label="1">
+                            <span class="radio-label">启用</span>
+                        </el-radio>
+                        <el-radio :label="0">
+                            <span class="radio-label">禁用</span>
+                        </el-radio>
+                    </el-radio-group>
+                </el-form-item>
+            </el-form>
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="dialogVisible = false" class="cancel-btn">取 消</el-button>
+                <el-button type="primary" @click="handleSubmit" :loading="submitLoading" class="submit-btn">
+                    {{ submitLoading ? '提交中...' : '确 定' }}
+                </el-button>
+            </span>
+        </el-dialog>
+
+        <!-- 绑定角色弹窗 -->
+        <el-dialog title="绑定角色" :visible.sync="roleDialogVisible" width="500px" class="modern-dialog"
+            :close-on-click-modal="false">
+            <el-form v-if="currentModuleCode === 'C'" label-width="80px">
+                <el-form-item label="选择租户">
+                    <el-select v-model="selectedTenantId" placeholder="请选择租户" style="width: 200px;"
+                        @change="handleTenantChange">
+                        <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
+                            :value="tenant.tenantCode"></el-option>
+                    </el-select>
+                </el-form-item>
+            </el-form>
+            <div class="role-info">
+                <i class="el-icon-info"></i>
+                已选择 <span class="count">{{ selectedRoles.length }}</span> 个角色
+            </div>
+            <el-checkbox-group v-model="selectedRoles" class="role-checkbox-group">
+                <el-checkbox v-for="role in allRoles" :key="role.id" :label="role.id" class="role-checkbox">
+                    {{ role.roleName }}
+                </el-checkbox>
+            </el-checkbox-group>
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="roleDialogVisible = false" class="cancel-btn">取 消</el-button>
+                <el-button type="primary" @click="handleBindRoleSubmit" :loading="roleLoading" class="submit-btn">
+                    {{ roleLoading ? '提交中...' : '确 定' }}
+                </el-button>
+            </span>
+        </el-dialog>
+
+        <!-- 资产管理弹窗 -->
+        <el-dialog :title="assetDialogTitle" :visible.sync="assetDialogVisible" width="900px" top="5vh"
+            class="modern-dialog asset-dialog" :close-on-click-modal="false">
+            <!-- 模块切换 -->
+            <div class="asset-header">
+                <div class="module-select">
+                    <span class="module-label">选择模块：</span>
+                    <el-select v-model="currentAssetModule" placeholder="选择模块" style="width: 150px;"
+                        @change="handleModuleChange">
+                        <el-option label="BI工作台" value="A"></el-option>
+                        <el-option label="灵活查询中心" value="B"></el-option>
+                        <el-option label="产品智能定制" value="C"></el-option>
+                    </el-select>
+                </div>
+            </div>
+
+            <!-- 资产绑定区域 -->
+            <div class="asset-bind-container">
+                <!-- 可选资产区域 -->
+                <div class="asset-panel">
+                    <div class="panel-header">
+                        <span>可选资产</span>
+                        <span class="selected-tip">已选 {{ selectedAvailableAssets.length }} 项</span>
+                    </div>
+                    <el-table :data="availableAssetList" v-loading="availableAssetLoading" border stripe height="350"
+                        @selection-change="handleAvailableSelectionChange" class="asset-table">
+                        <el-table-column type="selection" width="50"></el-table-column>
+                        <el-table-column prop="assetCode" label="资产编码" width="120"></el-table-column>
+                        <el-table-column prop="assetName" label="资产名称" min-width="120"></el-table-column>
+                        <el-table-column prop="assetType" label="资产类型" width="80"></el-table-column>
+                    </el-table>
+                    <div class="bind-actions">
+                        <el-button type="primary" size="small" :disabled="selectedAvailableAssets.length === 0"
+                            @click="handleBindAssets">
+                            <i class="el-icon-plus"></i> 绑定选中资产
+                        </el-button>
+                    </div>
+                </div>
+
+                <!-- 已绑定资产区域 -->
+                <div class="asset-panel">
+                    <div class="panel-header">
+                        <span>已绑定资产</span>
+                        <span class="count-tip">共 {{ boundAssetList.length }} 项</span>
+                    </div>
+                    <el-table :data="boundAssetList" v-loading="boundAssetLoading" border stripe height="350"
+                        class="asset-table">
+                        <el-table-column prop="assetCode" label="资产编码" width="120"></el-table-column>
+                        <el-table-column prop="assetName" label="资产名称" min-width="120"></el-table-column>
+                        <el-table-column prop="assetType" label="资产类型" width="80"></el-table-column>
+                        <el-table-column prop="createTime" label="绑定时间" width="160"></el-table-column>
+                        <el-table-column label="操作" width="80" fixed="right">
+                            <template slot-scope="scope">
+                                <el-button type="text" icon="el-icon-delete" @click="handleUnbindAsset(scope.row)"
+                                    style="color: #F53F3F;">解绑</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </div>
+            </div>
+
+            <!-- 空状态提示 -->
+            <div v-if="boundAssetList.length === 0 && !boundAssetLoading && availableAssetList.length === 0 && !availableAssetLoading"
+                class="empty-tip">
+                <i class="el-icon-folder-opened"></i>
+                <p>该模块下暂无可用资产</p>
+            </div>
+        </el-dialog>
+    </div>
+</template>
+
+<script>
+import { getUserList, addUser, updateUser, deleteUser, getRoleList, getUserRoles, bindUserRoles, getUserAssetList, getAvailableAssets, bindUserAsset, unbindUserAsset, getUserBoundAssetIds, getTenantList } from '@/api/modules'
+export default {
+    name: 'UserManagement',
+    data() {
+        return {
+            tableData: [],
+            tableLoading: false,
+            pageNum: 1,
+            pageSize: 10,
+            total: 0,
+            searchForm: {
+                username: '',
+                moduleCode: ''
+            },
+            dialogVisible: false,
+            dialogType: 'add',
+            dialogTitle: '新增用户',
+            submitLoading: false,
+            form: {
+                id: null,
+                username: '',
+                password: '',
+                status: 1
+            },
+            rules: {
+                username: [{
+                    required: true,
+                    message: '请输入用户名',
+                    trigger: 'blur'
+                }, {
+                    validator: (rule, value, callback) => {
+                        if (value && value.length < 2) {
+                            callback(new Error('用户名至少2个字符'))
+                        } else {
+                            callback()
+                        }
+                    },
+                    trigger: 'blur'
+                }],
+                password: [{
+                    required: true,
+                    message: '请输入密码',
+                    trigger: 'blur'
+                }, {
+                    min: 6,
+                    message: '密码长度至少6位',
+                    trigger: 'blur'
+                }]
+            },
+            roleDialogVisible: false,
+            roleLoading: false,
+            currentUserId: null,
+            allRoles: [],
+            selectedRoles: [],
+            // 租户相关（模块C）
+            tenantList: [],
+            selectedTenantId: null,
+            currentModule: '',
+            // 资产管理相关数据
+            assetDialogVisible: false,
+            assetDialogTitle: '',
+            currentAssetUser: null,
+            currentAssetModule: 'A',
+            // 已绑定资产列表
+            boundAssetList: [],
+            boundAssetLoading: false,
+            // 可选资产列表
+            availableAssetList: [],
+            availableAssetLoading: false,
+            selectedAvailableAssets: []
+        }
+    },
+    computed: {
+        currentModuleCode() {
+            return this.$store.getters.currentModule
+        },
+        modules() {
+            const storeModules = this.$store.getters.modules
+            return (storeModules && storeModules.length > 0) ? storeModules : [
+                { code: 'A', label: 'BI工作台' },
+                { code: 'B', label: '灵活查询中心' },
+                { code: 'C', label: '产品智能定制' }
+            ]
+        }
+    },
+    mounted() {
+        this.currentModule = this.$store.getters.currentModule
+        this.searchForm.moduleCode = this.currentModule
+        this.loadData()
+        this.loadRoles()
+    },
+    watch: {
+        currentModuleCode: {
+            handler(newModule) {
+                this.currentModule = newModule
+                this.loadRoles()
+            },
+            immediate: true
+        },
+        roleDialogVisible(val) {
+            // 弹窗打开时，确保模块C的租户列表已加载
+            if (val && this.currentModule === 'C' && this.tenantList.length === 0) {
+                getTenantList({ moduleCode: 'C' }).then(res => {
+                    this.tenantList = res.data || []
+                    if (this.tenantList.length > 0) {
+                        this.selectedTenantId = this.tenantList[0].tenantCode
+                        this.loadRolesByTenant()
+                    }
+                })
+            }
+        }
+    },
+    methods: {
+        loadData() {
+            this.tableLoading = true
+            getUserList({
+                pageNum: this.pageNum,
+                pageSize: this.pageSize,
+                username: this.searchForm.username,
+                moduleCode: this.searchForm.moduleCode
+            }).then(res => {
+                this.tableData = res.data.records || []
+                this.total = res.data.total || 0
+            }).finally(() => {
+                this.tableLoading = false
+            })
+        },
+        loadRoles() {
+            // 模块C需要先加载租户列表
+            if (this.currentModule === 'C') {
+                getTenantList({ moduleCode: 'C' }).then(res => {
+                    this.tenantList = res.data || []
+                    if (this.tenantList.length > 0) {
+                        this.selectedTenantId = this.tenantList[0].tenantCode
+                        this.loadRolesByTenant()
+                    } else {
+                        this.allRoles = []
+                    }
+                })
+            } else {
+                // 模块A/B直接加载角色
+                getRoleList({ moduleCode: this.currentModule }).then(res => {
+                    this.allRoles = res.data.records || []
+                })
+                this.tenantList = []
+                this.selectedTenantId = null
+            }
+        },
+        loadRolesByTenant() {
+            getRoleList({ moduleCode: 'C', tenantCode: this.selectedTenantId }).then(res => {
+                this.allRoles = res.data.records || []
+            })
+        },
+        handleSearch() {
+            this.pageNum = 1
+            this.loadData()
+        },
+        handleReset() {
+            this.searchForm = { username: '', moduleCode: this.currentModule }
+            this.pageNum = 1
+            this.loadData()
+        },
+        handleSizeChange(val) {
+            this.pageSize = val
+            this.loadData()
+        },
+        handleCurrentChange(val) {
+            this.pageNum = val
+            this.loadData()
+        },
+        handleAdd() {
+            this.dialogType = 'add'
+            this.dialogTitle = '新增用户'
+            this.form = { id: null, username: '', password: '', status: 1 }
+            this.dialogVisible = true
+        },
+        handleEdit(row) {
+            this.dialogType = 'edit'
+            this.dialogTitle = '编辑用户'
+            this.form = { ...row, password: '' }
+            this.dialogVisible = true
+        },
+        handleSubmit() {
+            this.$refs.form.validate(valid => {
+                if (valid) {
+                    this.submitLoading = true
+                    const fn = this.dialogType === 'add' ? addUser : updateUser
+                    fn(this.form).then(() => {
+                        this.$message.success(this.dialogType === 'add' ? '新增成功' : '修改成功')
+                        this.dialogVisible = false
+                        this.loadData()
+                    }).finally(() => {
+                        this.submitLoading = false
+                    })
+                }
+            })
+        },
+        handleDelete(row) {
+            this.$confirm('确定删除该用户吗？', '提示', {
+                confirmButtonText: '确定',
+                cancelButtonText: '取消',
+                type: 'warning',
+                customClass: 'modern-confirm'
+            }).then(() => {
+                deleteUser(row.id).then(() => {
+                    this.$message.success('删除成功')
+                    this.loadData()
+                })
+            }).catch(() => { })
+        },
+        handleBindRole(row) {
+            this.currentUserId = row.id
+            // 模块C确保租户列表已加载
+            this.loadRoles()
+            // 根据模块加载用户角色
+            const params = this.currentModule === 'C' ? { moduleCode: this.currentModule, tenantCode: this.selectedTenantId } : { moduleCode: this.currentModule }
+            getUserRoles(row.id, params).then(res => {
+                this.selectedRoles = res.data || []
+            })
+            this.roleDialogVisible = true
+        },
+        handleTenantChange() {
+            // 切换租户后重新加载角色
+            this.loadRolesByTenant()
+            this.selectedRoles = []
+        },
+        handleBindRoleSubmit() {
+            this.roleLoading = true
+            const data = {
+                roleIds: this.selectedRoles,
+                moduleCode: this.currentModule
+            }
+            if (this.currentModule === 'C') {
+                data.tenantCode = this.selectedTenantId
+            }
+            bindUserRoles(this.currentUserId, data).then(() => {
+                this.$message.success('绑定成功')
+                this.roleDialogVisible = false
+            }).finally(() => {
+                this.roleLoading = false
+            })
+        },
+        handleDialogClosed() {
+            this.$refs.form.resetFields()
+        },
+        // ==================== 资产管理相关方法 ====================
+        handleManageAsset(row) {
+            this.currentAssetUser = row
+            this.currentAssetModule = 'A'
+            this.assetDialogTitle = `【${row.username}】的资产管理`
+            this.assetDialogVisible = true
+            this.selectedAvailableAssets = []
+            this.loadAssetData()
+        },
+        handleModuleChange() {
+            this.pageNum = 1
+            this.selectedAvailableAssets = []
+            this.loadData()
+            this.loadRoles()
+        },
+        loadAssetData() {
+            this.loadBoundAssets()
+            this.loadAvailableAssets()
+        },
+        // 加载已绑定资产
+        loadBoundAssets() {
+            if (!this.currentAssetUser) return
+            this.boundAssetLoading = true
+            getUserAssetList({
+                userId: this.currentAssetUser.id,
+                moduleCode: this.currentAssetModule,
+                pageNum: 1,
+                pageSize: 100
+            }).then(res => {
+                this.boundAssetList = res.data.records || []
+            }).finally(() => {
+                this.boundAssetLoading = false
+            })
+        },
+        // 加载可选资产
+        loadAvailableAssets() {
+            if (!this.currentAssetUser) return
+            this.availableAssetLoading = true
+            getAvailableAssets({
+                moduleCode: this.currentAssetModule,
+                userId: this.currentAssetUser.id
+            }).then(res => {
+                // 过滤掉已绑定的资产
+                const boundIds = this.boundAssetList.map(item => item.assetId)
+                this.availableAssetList = (res.data || []).filter(item => !boundIds.includes(item.id))
+            }).finally(() => {
+                this.availableAssetLoading = false
+            })
+        },
+        // 可选资产选择变化
+        handleAvailableSelectionChange(selection) {
+            this.selectedAvailableAssets = selection
+        },
+        // 绑定选中的资产
+        handleBindAssets() {
+            if (this.selectedAvailableAssets.length === 0) {
+                this.$message.warning('请选择要绑定的资产')
+                return
+            }
+
+            const assetIds = this.selectedAvailableAssets.map(item => item.id)
+            bindUserAssets({
+                userId: this.currentAssetUser.id,
+                moduleCode: this.currentAssetModule,
+                assetIds: assetIds
+            }).then(() => {
+                this.$message.success('绑定成功')
+                this.selectedAvailableAssets = []
+                this.loadAssetData()
+            }).catch(err => {
+                this.$message.error(err.msg || '绑定失败')
+            })
+        },
+        // 解绑资产
+        handleUnbindAsset(row) {
+            this.$confirm('确定解绑该资产吗？', '提示', {
+                confirmButtonText: '确定',
+                cancelButtonText: '取消',
+                type: 'warning',
+                customClass: 'modern-confirm'
+            }).then(() => {
+                unbindUserAsset(row.id).then(() => {
+                    this.$message.success('解绑成功')
+                    this.loadAssetData()
+                }).catch(err => {
+                    this.$message.error(err.msg || '解绑失败')
+                })
+            }).catch(() => { })
+        }
+    }
+}
+</script>
+
+<style scoped>
+.user-management {
+    min-height: 100%;
+}
+
+/* 搜索栏 */
+.search-bar {
+    margin-bottom: 20px;
+}
+
+.search-form {
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px 0 rgba(22, 93, 255, 0.08);
+    transition: all 0.2s ease;
+}
+
+.search-form:hover {
+    box-shadow: 0 4px 16px 0 rgba(22, 93, 255, 0.12);
+}
+
+::v-deep .search-form .el-form-item {
+    margin-bottom: 0;
+}
+
+::v-deep .search-form .el-input__inner {
+    border-radius: 6px;
+    border: 1px solid #C9CDD4;
+    width: 200px;
+    transition: all 0.2s ease;
+}
+
+::v-deep .search-form .el-input__inner:focus {
+    border-color: #1677FF;
+    box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.1);
+}
+
+/* 卡片容器 */
+.card-container {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px 0 rgba(22, 93, 255, 0.08);
+    padding: 20px;
+    transition: all 0.2s ease;
+}
+
+.card-container:hover {
+    box-shadow: 0 4px 16px 0 rgba(22, 93, 255, 0.12);
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #E5E6EB;
+}
+
+.card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1D2129;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.card-title i {
+    color: #1677FF;
+}
+
+.add-btn {
+    border-radius: 6px;
+    padding: 10px 20px;
+    background: linear-gradient(90deg, #1677FF 0%, #00C6FF 100%) !important;
+    border: none !important;
+    transition: all 0.2s ease;
+}
+
+.add-btn:hover {
+    filter: brightness(1.1);
+    box-shadow: 0 4px 12px rgba(22, 93, 255, 0.3);
+    transform: scale(1.02);
+}
+
+.add-btn:active {
+    transform: scale(0.98);
+}
+
+/* 表格样式 - 简洁灰 */
+.modern-table {
+    width: 100%;
+}
+
+::v-deep .modern-table .el-table__header th {
+    background: #F8F9FA !important;
+    color: #64748B !important;
+    font-weight: 600;
+    border-bottom: none !important;
+}
+
+::v-deep .modern-table .el-table__header th:first-child {
+    border-left: none;
+}
+
+::v-deep .modern-table .el-table__header th:last-child {
+    border-right: none;
+}
+
+::v-deep .modern-table .el-table__row {
+    height: 48px !important;
+    transition: all 0.2s ease;
+}
+
+::v-deep .modern-table .el-table__row:hover>td {
+    background: #F9FAFB !important;
+}
+
+::v-deep .modern-table .el-table__row--striped>td {
+    background: #FAFBFC !important;
+}
+
+/* 操作按钮 */
+.table-actions .el-button {
+    padding: 4px 8px;
+    font-size: 12px;
+    transition: all 0.2s ease;
+    border-radius: 4px;
+}
+
+.table-actions .el-button:hover {
+    transform: scale(1.05);
+    background: #F0F7FF;
+}
+
+.table-actions .el-button--text {
+    color: #4E5969;
+}
+
+.table-actions .el-button--text:hover {
+    color: #1677FF;
+}
+
+.table-actions .delete-btn:hover {
+    color: #F53F3F;
+}
+
+/* 分页 */
+.pagination-container {
+    display: flex;
+    justify-content: flex-end;
+    padding: 16px 0 0;
+}
+
+::v-deep .pagination-container .el-pagination {
+    font-weight: 500;
+}
+
+::v-deep .pagination-container .el-pagination.is-background .el-pager li:not(.disabled).active {
+    background: linear-gradient(90deg, #1677FF 0%, #00C6FF 100%) !important;
+}
+
+/* 弹窗样式 - 科技感 */
+.modern-dialog ::v-deep .el-dialog {
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.modern-dialog ::v-deep .el-dialog__header {
+    padding: 20px 24px 16px;
+    background: linear-gradient(90deg, #F0F7FF 0%, #E6F7FF 100%);
+    border-bottom: 1px solid #E5E6EB;
+}
+
+.modern-dialog ::v-deep .el-dialog__title {
+    color: #1677FF;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.modern-dialog ::v-deep .el-dialog__body {
+    padding: 24px;
+}
+
+.modern-dialog ::v-deep .el-dialog__footer {
+    padding: 16px 24px 20px;
+    border-top: 1px solid #F1F5F9;
+}
+
+/* 表单样式 */
+.modern-form ::v-deep .el-form-item__label {
+    color: #475569;
+    font-weight: 500;
+}
+
+.modern-form ::v-deep .el-input__inner,
+.modern-form ::v-deep .el-textarea__inner {
+    border-radius: 6px;
+}
+
+.modern-form ::v-deep .el-input__inner:focus,
+.modern-form ::v-deep .el-textarea__inner:focus {
+    border-color: #3672E0;
+    box-shadow: 0 0 0 2px rgba(54, 114, 224, 0.1);
+}
+
+.radio-label {
+    color: #475569;
+}
+
+/* 弹窗底部按钮 */
+.dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.cancel-btn {
+    border-radius: 6px;
+    padding: 10px 20px;
+}
+
+.submit-btn {
+    border-radius: 6px;
+    padding: 10px 24px;
+}
+
+/* 角色选择 */
+.role-info {
+    background: #F8F9FA;
+    padding: 12px 16px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    color: #64748B;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.role-info i {
+    color: #3672E0;
+    font-size: 16px;
+}
+
+.role-info .count {
+    color: #3672E0;
+    font-weight: 600;
+    margin: 0 4px;
+}
+
+.role-checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+::v-deep .role-checkbox {
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: 1px solid #E2E8F0;
+    margin: 0;
+    transition: all 0.2s ease;
+}
+
+::v-deep .role-checkbox:hover {
+    border-color: #3672E0;
+    background: #F8F9FA;
+}
+
+::v-deep .role-checkbox.is-checked {
+    border-color: #3672E0;
+    background: rgba(54, 114, 224, 0.1);
+}
+
+/* 状态标签 - 科技蓝/浅灰风格 */
+.status-tag {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    border: 1px solid;
+}
+
+/* 启用状态 - 科技蓝 */
+.status-tag--active {
+    background: #E6F4FF;
+    color: #165DFF;
+    border-color: #B6D8FF;
+}
+
+.status-tag--active:hover {
+    background: #D0E8FF;
+}
+
+/* 禁用状态 - 浅灰 */
+.status-tag--inactive {
+    background: #F5F7FA;
+    color: #86909C;
+    border-color: #E5E7EB;
+}
+
+.status-tag--inactive:hover {
+    background: #EEF0F2;
+}
+
+/* 加载动画 */
+.fade-in {
+    animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ==================== 资产管理样式 ==================== */
+
+/* 资产管理弹窗 */
+.asset-dialog ::v-deep .el-dialog {
+    border-radius: 8px;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.12);
+}
+
+/* 资产头部区域 */
+.asset-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #F8F9FA;
+    border-radius: 6px;
+    margin-bottom: 16px;
+}
+
+.module-select {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.module-label {
+    color: #4E5969;
+    font-weight: 500;
+    font-size: 14px;
+}
+
+/* 资产绑定容器 */
+.asset-bind-container {
+    display: flex;
+    gap: 16px;
+}
+
+.asset-panel {
+    flex: 1;
+    border: 1px solid #E5E6EB;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #F5F7FA;
+    border-bottom: 1px solid #E5E6EB;
+    font-weight: 500;
+    color: #4E5969;
+}
+
+.selected-tip {
+    font-size: 12px;
+    color: #1677FF;
+    font-weight: normal;
+}
+
+.count-tip {
+    font-size: 12px;
+    color: #909399;
+    font-weight: normal;
+}
+
+/* 资产表格 */
+.asset-table {
+    width: 100%;
+}
+
+::v-deep .asset-table .el-table__header th {
+    background: #F8F9FA !important;
+    color: #606266 !important;
+    font-weight: 600;
+}
+
+::v-deep .asset-table .el-table__row {
+    height: 40px;
+}
+
+::v-deep .asset-table .el-table__row:hover>td {
+    background: #F8FAFC !important;
+}
+
+/* 绑定操作按钮 */
+.bind-actions {
+    padding: 12px 16px;
+    border-top: 1px solid #E5E6EB;
+    text-align: right;
+}
+
+/* 空状态提示 */
+.empty-tip {
+    text-align: center;
+    padding: 40px 0;
+    color: #909399;
+}
+
+.empty-tip i {
+    font-size: 48px;
+    color: #C0C4CC;
+    margin-bottom: 16px;
+    display: block;
+}
+
+.empty-tip p {
+    font-size: 14px;
+    margin: 0;
+}
+
+/* 操作列按钮间距 */
+.table-actions .el-button+.el-button {
+    margin-left: 8px;
+}
+</style>

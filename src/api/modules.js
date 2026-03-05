@@ -1,0 +1,491 @@
+import request from './index'
+export function login(data) {
+  return request({
+    url: '/auth/login',
+    method: 'post',
+    data
+  })
+}
+export function logout() {
+  return request({
+    url: '/auth/logout',
+    method: 'post'
+  })
+}
+export function getUserInfo() {
+  return request({
+    url: '/auth/info',
+    method: 'get'
+  })
+}
+export function getModuleList() {
+  return request({
+    url: '/module/list',
+    method: 'get'
+  })
+}
+export function getMenuList(params) {
+  return request({
+    url: '/menu/list',
+    method: 'get',
+    params
+  })
+}
+export function addMenu(data) {
+  return request({
+    url: '/menu',
+    method: 'post',
+    data
+  })
+}
+export function updateMenu(data) {
+  return request({
+    url: '/menu',
+    method: 'put',
+    data
+  })
+}
+export function getMenuTree(params) {
+  return request({
+    url: '/menu/tree',
+    method: 'get',
+    params
+  })
+}
+
+export function getMenuTreeOptions(params) {
+  return request({
+    url: '/menu/treeOptions',
+    method: 'get',
+    params
+  })
+}
+
+export function deleteMenu(id) {
+  return request({
+    url: `/menu/${id}`,
+    method: 'delete'
+  })
+}
+
+export function deleteMenuCascade(id) {
+  return request({
+    url: `/menu/cascade/${id}`,
+    method: 'delete'
+  })
+}
+
+export function updateMenuStatus(id, status) {
+  return request({
+    url: `/menu/status/${id}`,
+    method: 'put',
+    params: { status }
+  })
+}
+
+// 跨租户操作接口（产品智能定制模块使用）
+export function addMenuAllTenants(data, tenantIds) {
+  return request({
+    url: '/menu/batch/tenants',
+    method: 'post',
+    data: { ...data, tenantIds }
+  })
+}
+
+export function updateMenuAllTenants(data, tenantIds) {
+  return request({
+    url: '/menu/batch/tenants',
+    method: 'put',
+    data: { ...data, tenantIds }
+  })
+}
+
+export function deleteMenuAllTenants(id, tenantIds) {
+  return request({
+    url: `/menu/batch/tenants/${id}`,
+    method: 'delete',
+    params: { tenantIds: tenantIds.join(',') }
+  })
+}
+
+// 仅修改当前租户的菜单状态
+export function updateMenuStatusCurrentTenant(id, status, tenantId) {
+  return request({
+    url: `/menu/status/${id}`,
+    method: 'put',
+    params: { status, tenantId }
+  })
+}
+
+// ==================== 产品智能定制模块接口（全局结构+租户独立状态） ====================
+
+/**
+ * 获取产品智能定制菜单列表（合并全局结构+租户状态）
+ */
+export function getProductCustomMenuList(tenantId) {
+  return request({
+    url: '/menu/tenant-product-list',
+    method: 'get',
+    params: { tenantId }
+  })
+}
+
+/**
+ * 获取产品智能定制菜单树（合并全局结构+租户状态）
+ */
+export function getProductCustomMenuTree(tenantId) {
+  return request({
+    url: '/menu/tenant-product-tree',
+    method: 'get',
+    params: { tenantId }
+  })
+}
+
+/**
+ * 获取产品智能定制菜单树选项（用于父菜单选择）
+ */
+export function getProductCustomMenuTreeOptions(tenantId) {
+  return request({
+    url: '/menu/tenant-product-treeOptions',
+    method: 'get',
+    params: { tenantId }
+  })
+}
+
+/**
+ * 更新产品智能定制菜单
+ * 结构字段全局生效，status仅租户生效
+ */
+export function updateProductCustomMenu(menu, operateTenantId) {
+  return request({
+    url: '/menu/update-product-custom',
+    method: 'post',
+    params: { operateTenantId },
+    data: menu
+  })
+}
+
+/**
+ * 删除产品智能定制菜单（全局记录+所有租户状态记录）
+ */
+export function deleteProductCustomMenu(id) {
+  return request({
+    url: `/menu/delete-product-custom/${id}`,
+    method: 'delete'
+  })
+}
+
+/**
+ * 新增产品智能定制菜单（全局记录+所有租户状态记录）
+ */
+export function saveProductCustomMenu(menu, tenantIds) {
+  return request({
+    url: '/menu/save-product-custom',
+    method: 'post',
+    params: { tenantIds: tenantIds.join(',') },
+    data: menu
+  })
+}
+
+/**
+ * 同步产品智能定制菜单结构到所有租户
+ */
+export function syncProductCustomMenu() {
+  return request({
+    url: '/menu/sync-product-custom',
+    method: 'post'
+  })
+}
+
+/**
+ * 初始化租户菜单状态
+ */
+export function initTenantMenuStatus(tenantId) {
+  return request({
+    url: '/menu/init-tenant-status',
+    method: 'post',
+    params: { tenantId }
+  })
+}
+
+export function getApiList(params) {
+  return request({
+    url: '/api/page',
+    method: 'get',
+    params
+  })
+}
+export function addApi(data) {
+  return request({
+    url: '/api',
+    method: 'post',
+    data
+  })
+}
+export function updateApi(data) {
+  return request({
+    url: '/api',
+    method: 'put',
+    data
+  })
+}
+export function deleteApi(id) {
+  return request({
+    url: `/api/${id}`,
+    method: 'delete'
+  })
+}
+export function getRoleList(params) {
+  return request({
+    url: '/role/page',
+    method: 'get',
+    params
+  })
+}
+export function addRole(data) {
+  return request({
+    url: '/role',
+    method: 'post',
+    data
+  })
+}
+export function updateRole(data) {
+  return request({
+    url: '/role',
+    method: 'put',
+    data
+  })
+}
+export function deleteRole(id) {
+  return request({
+    url: `/role/${id}`,
+    method: 'delete'
+  })
+}
+export function getRoleMenus(roleId, moduleCode) {
+  return request({
+    url: `/role/${roleId}/menus`,
+    method: 'get',
+    params: { moduleCode }
+  })
+}
+export function bindRoleMenus(roleId, data) {
+  return request({
+    url: `/role/${roleId}/menus`,
+    method: 'post',
+    data
+  })
+}
+export function getRoleUsers(roleId) {
+  return request({
+    url: `/role/user/list/${roleId}`,
+    method: 'get'
+  })
+}
+
+export function getRoleApis(roleId, moduleCode) {
+  return request({
+    url: `/role/${roleId}/apis`,
+    method: 'get',
+    params: { moduleCode }
+  })
+}
+export function bindRoleApis(roleId, data) {
+  return request({
+    url: `/role/${roleId}/apis`,
+    method: 'post',
+    data
+  })
+}
+
+export function getRoleUserList(roleId) {
+  return request({
+    url: `/role/user/list/${roleId}`,
+    method: 'get'
+  })
+}
+
+export function getOptionalUsers(roleId, params) {
+  return request({
+    url: `/role/user/optional/${roleId}`,
+    method: 'get',
+    params
+  })
+}
+
+export function bindRoleUsersBatch(data) {
+  return request({
+    url: '/role/user/bind',
+    method: 'post',
+    data
+  })
+}
+
+export function unbindRoleUsers(data) {
+  return request({
+    url: '/role/user/unbind',
+    method: 'post',
+    data
+  })
+}
+
+export function clearRoleUsers(roleId) {
+  return request({
+    url: `/role/user/clear/${roleId}`,
+    method: 'post'
+  })
+}
+
+export function addUser(data) {
+  return request({
+    url: '/user',
+    method: 'post',
+    data
+  })
+}
+export function updateUser(data) {
+  return request({
+    url: '/user',
+    method: 'put',
+    data
+  })
+}
+export function deleteUser(id) {
+  return request({
+    url: `/user/${id}`,
+    method: 'delete'
+  })
+}
+export function updateUserStatus(id, status) {
+  return request({
+    url: `/user/status/${id}`,
+    method: 'put',
+    params: { status }
+  })
+}
+export function getUserRoles(userId, params) {
+  return request({
+    url: `/user/${userId}/roles`,
+    method: 'get',
+    params
+  })
+}
+export function bindUserRoles(userId, data) {
+  return request({
+    url: `/user/${userId}/roles`,
+    method: 'post',
+    data
+  })
+}
+
+export function getTenantList(params) {
+  return request({
+    url: '/tenant/list',
+    method: 'get',
+    params
+  })
+}
+
+export function getUserList(params) {
+  return request({
+    url: '/user/page',
+    method: 'get',
+    params
+  })
+}
+
+// 资产库相关接口
+export function getAssetPage(params) {
+  return request({
+    url: '/asset/page',
+    method: 'get',
+    params
+  })
+}
+
+export function getAvailableAssets(params) {
+  return request({
+    url: '/asset/available',
+    method: 'get',
+    params
+  })
+}
+
+export function addAsset(data) {
+  return request({
+    url: '/asset',
+    method: 'post',
+    data
+  })
+}
+
+export function updateAsset(data) {
+  return request({
+    url: '/asset',
+    method: 'put',
+    data
+  })
+}
+
+export function deleteAsset(id) {
+  return request({
+    url: `/asset/${id}`,
+    method: 'delete'
+  })
+}
+
+// 用户资产绑定相关接口
+export function getUserAssetList(params) {
+  return request({
+    url: '/user/asset/list',
+    method: 'get',
+    params
+  })
+}
+
+export function getUserAssetAll(params) {
+  return request({
+    url: '/user/asset/all',
+    method: 'get',
+    params
+  })
+}
+
+export function getUserBoundAssetIds(params) {
+  return request({
+    url: '/user/asset/boundIds',
+    method: 'get',
+    params
+  })
+}
+
+export function bindUserAsset(data) {
+  return request({
+    url: '/user/asset/bind',
+    method: 'post',
+    data
+  })
+}
+
+export function bindUserAssets(data) {
+  return request({
+    url: '/user/asset/bindBatch',
+    method: 'post',
+    data
+  })
+}
+
+export function unbindUserAsset(id) {
+  return request({
+    url: `/user/asset/unbind/${id}`,
+    method: 'delete'
+  })
+}
+
+export function unbindAllUserAssets(params) {
+  return request({
+    url: '/user/asset/unbindAll',
+    method: 'delete',
+    params
+  })
+}
