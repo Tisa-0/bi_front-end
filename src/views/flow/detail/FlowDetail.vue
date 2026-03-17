@@ -39,19 +39,11 @@
           </el-descriptions-item>
         </template>
         <el-descriptions-item label="操作">
-          <el-button
-            type="text"
-            @click="cancelFlow"
-            v-if="detail.statusName === '运行中' && isApplicant"
-          >
+          <el-button type="text" @click="cancelFlow" v-if="detail.statusName === '运行中' && isApplicant">
             撤销流程
           </el-button>
-          <el-button
-            type="text"
-            @click="terminateFlow"
-            v-if="detail.statusName === '运行中' && isAdmin"
-            style="color: #f56c6c;"
-          >
+          <el-button type="text" @click="terminateFlow" v-if="detail.statusName === '运行中' && isAdmin"
+            style="color: #f56c6c;">
             终止流程
           </el-button>
         </el-descriptions-item>
@@ -66,12 +58,7 @@
 
       <!-- 节点可视化展示 -->
       <div class="node-visual-container">
-        <div
-          class="node-item"
-          :class="getNodeClass(node)"
-          v-for="(node, index) in detail.nodeList"
-          :key="node.nodeKey"
-        >
+        <div class="node-item" :class="getNodeClass(node)" v-for="(node, index) in detail.nodeList" :key="node.nodeKey">
           <!-- 节点图标 -->
           <div class="node-icon">
             <i class="el-icon-s-data" v-if="node.nodeType === '审批节点'"></i>
@@ -100,9 +87,8 @@
             <div class="node-custom-fields" v-if="getParsedCustomFields(node).length > 0">
               <div v-for="field in getParsedCustomFields(node)" :key="field.fieldName" class="custom-field-item">
                 <span class="label">{{ field.fieldLabel || field.fieldName }}：</span>
-                <span v-if="isUrl(getCustomFieldValue(node, field.fieldName))"
-                      class="value url-value"
-                      @click="openUrl(getCustomFieldValue(node, field.fieldName))">
+                <span v-if="isUrl(getCustomFieldValue(node, field.fieldName))" class="value url-value"
+                  @click="openUrl(getCustomFieldValue(node, field.fieldName))">
                   {{ getCustomFieldValue(node, field.fieldName) }}
                 </span>
                 <span v-else class="value">{{ getCustomFieldValue(node, field.fieldName) }}</span>
@@ -404,7 +390,11 @@ export default {
   font-size: 14px;
 }
 
-.node-handler, .node-action, .node-comment, .node-time, .node-status {
+.node-handler,
+.node-action,
+.node-comment,
+.node-time,
+.node-status {
   font-size: 12px;
   margin-bottom: 5px;
 }
