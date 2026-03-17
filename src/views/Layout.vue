@@ -13,10 +13,55 @@
 
                 <!-- 导航菜单 -->
                 <el-scrollbar class="sidebar-scrollbar">
-                    <!-- 主项目菜单 -->
-                    <el-menu v-if="!isTenantDesignMode" :default-active="activeMenu" class="el-menu-vertical"
-                        :collapse="isCollapse" background-color="transparent" text-color="#334155"
-                        active-text-color="#3672E0" router @select="handleMenuSelect">
+                    <!-- 主项目菜单 - 动态渲染 -->
+                    <el-menu v-if="!isTenantDesignMode && menuTreeData.length > 0" :default-active="activeMenu"
+                        class="el-menu-vertical" :collapse="isCollapse" background-color="transparent"
+                        text-color="#334155" active-text-color="#3672E0" router>
+
+                        <!-- 动态渲染菜单树 - 支持多层级递归 -->
+                        <template v-for="menu in menuTreeData">
+                            <!-- 有子菜单的一级菜单 -->
+                            <el-submenu v-if="menu.children && menu.children.length > 0" :key="'submenu-' + menu.id"
+                                :index="String(menu.id)">
+                                <template slot="title">
+                                    <i :class="menu.icon || 'el-icon-menu'"></i>
+                                    <span>{{ menu.menuName }}</span>
+                                </template>
+                                <!-- 递归渲染二级菜单 -->
+                                <template v-for="child in menu.children">
+                                    <!-- 二级菜单有子菜单（三级菜单） -->
+                                    <el-submenu v-if="child.children && child.children.length > 0" :key="'submenu-' + child.id"
+                                        :index="String(child.id)">
+                                        <template slot="title">
+                                            <i :class="child.icon || 'el-icon-menu'"></i>
+                                            <span>{{ child.menuName }}</span>
+                                        </template>
+                                        <!-- 递归渲染三级及以下菜单 -->
+                                        <el-menu-item v-for="grandChild in child.children" :key="'item-' + grandChild.id"
+                                            :index="grandChild.path">
+                                            <i :class="grandChild.icon || 'el-icon-document'"></i>
+                                            <span slot="title">{{ grandChild.menuName }}</span>
+                                        </el-menu-item>
+                                    </el-submenu>
+                                    <!-- 二级菜单没有子菜单 -->
+                                    <el-menu-item v-else :key="'item-' + child.id" :index="child.path">
+                                        <i :class="child.icon || 'el-icon-document'"></i>
+                                        <span slot="title">{{ child.menuName }}</span>
+                                    </el-menu-item>
+                                </template>
+                            </el-submenu>
+                            <!-- 没有子菜单的一级菜单 -->
+                            <el-menu-item v-else :key="'menu-' + menu.id" :index="menu.path">
+                                <i :class="menu.icon || 'el-icon-document'"></i>
+                                <span slot="title">{{ menu.menuName }}</span>
+                            </el-menu-item>
+                        </template>
+                    </el-menu>
+
+                    <!-- 兼容旧版本：没有动态菜单时显示默认菜单 -->
+                    <el-menu v-else-if="!isTenantDesignMode && menuTreeData.length === 0" :default-active="activeMenu"
+                        class="el-menu-vertical" :collapse="isCollapse" background-color="transparent"
+                        text-color="#334155" active-text-color="#3672E0" router>
 
                         <el-menu-item index="/dashboard">
                             <i class="el-icon-s-home"></i>
@@ -37,6 +82,10 @@
                                 <i class="el-icon-postcard"></i>
                                 <span>角色管理</span>
                             </el-menu-item>
+                            <el-menu-item index="/system/tenant">
+                                <i class="el-icon-office-building"></i>
+                                <span>租户管理</span>
+                            </el-menu-item>
                         </el-submenu>
 
                         <!-- 系统管理 -->
@@ -53,175 +102,88 @@
                                 <i class="el-icon-connection"></i>
                                 <span>接口管理</span>
                             </el-menu-item>
-                            <el-submenu index="/module/flow-manage">
-                                <template slot="title">
-                                    <i class="el-icon-s-order"></i>
-                                    <span>流程管理</span>
-                                </template>
-                                <el-menu-item index="/module/flow">
-                                    <i class="el-icon-document"></i>
-                                    <span>流程设计</span>
-                                </el-menu-item>
-                                <el-menu-item index="/module/flow/task/todo">
-                                    <i class="el-icon-s-claim"></i>
-                                    <span>待办任务</span>
-                                </el-menu-item>
-                                <el-menu-item index="/module/flow/task/done">
-                                    <i class="el-icon-s-finance"></i>
-                                    <span>已办任务</span>
-                                </el-menu-item>
-                            </el-submenu>
+                            <el-menu-item index="/flow/definition/list">
+                                <i class="el-icon-document"></i>
+                                <span>流程设计</span>
+                            </el-menu-item>
+                        </el-submenu>
+                        <!-- 我的待办 -->
+                        <el-submenu index="/my">
+                            <template slot="title">
+                                <i class="el-icon-s-fold"></i>
+                                <span>我的待办</span>
+                            </template>
+                            <el-menu-item index="/my/pending">
+                                <i class="el-icon-s-order"></i>
+                                <span>待办任务</span>
+                            </el-menu-item>
+                            <el-menu-item index="/my/initiated">
+                                <i class="el-icon-s-claim"></i>
+                                <span>我的流转</span>
+                            </el-menu-item>
+                            <el-menu-item index="/my/approval">
+                                <i class="el-icon-s-finance"></i>
+                                <span>我的审批</span>
+                            </el-menu-item>
                         </el-submenu>
                     </el-menu>
 
-                    <!-- tenant-design 菜单 -->
-                    <el-menu v-else :default-active="activeMenu" class="el-menu-vertical" :collapse="isCollapse"
-                        background-color="transparent" text-color="#334155" active-text-color="#3672E0" router
-                        @select="handleMenuSelect">
+                    <!-- tenant-design 菜单：使用动态菜单数据 -->
+                    <el-menu v-else-if="isTenantDesignMode && menuTreeData.length > 0" :default-active="activeMenu"
+                        class="el-menu-vertical" :collapse="isCollapse" background-color="transparent"
+                        text-color="#334155" active-text-color="#3672E0" router>
 
+                        <!-- 动态渲染菜单树 - 支持多层级递归 -->
+                        <template v-for="menu in menuTreeData">
+                            <!-- 有子菜单的（一级菜单） -->
+                            <el-submenu v-if="menu.children && menu.children.length > 0" :key="'submenu-' + menu.id"
+                                :index="String(menu.id)">
+                                <template slot="title">
+                                    <i :class="menu.icon || 'el-icon-menu'"></i>
+                                    <span>{{ menu.menuName }}</span>
+                                </template>
+                                <!-- 递归渲染二级菜单 -->
+                                <template v-for="child in menu.children">
+                                    <!-- 二级菜单有子菜单（三级菜单） -->
+                                    <el-submenu v-if="child.children && child.children.length > 0" :key="'submenu-' + child.id"
+                                        :index="String(child.id)">
+                                        <template slot="title">
+                                            <i :class="child.icon || 'el-icon-menu'"></i>
+                                            <span>{{ child.menuName }}</span>
+                                        </template>
+                                        <!-- 递归渲染三级及以下菜单 -->
+                                        <el-menu-item v-for="grandChild in child.children" :key="'item-' + grandChild.id"
+                                            :index="grandChild.path">
+                                            <i :class="grandChild.icon || 'el-icon-document'"></i>
+                                            <span slot="title">{{ grandChild.menuName }}</span>
+                                        </el-menu-item>
+                                    </el-submenu>
+                                    <!-- 二级菜单没有子菜单 -->
+                                    <el-menu-item v-else :key="'item-' + child.id" :index="child.path">
+                                        <i :class="child.icon || 'el-icon-document'"></i>
+                                        <span slot="title">{{ child.menuName }}</span>
+                                    </el-menu-item>
+                                </template>
+                            </el-submenu>
+                            <!-- 没有子菜单的一级菜单 -->
+                            <el-menu-item v-else :key="'menu-' + menu.id" :index="menu.path">
+                                <i :class="menu.icon || 'el-icon-document'"></i>
+                                <span slot="title">{{ menu.menuName }}</span>
+                            </el-menu-item>
+                        </template>
+                    </el-menu>
+
+                    <!-- tenant-design 无菜单时显示占位 -->
+                    <el-menu v-else-if="isTenantDesignMode && menuTreeData.length === 0" :default-active="activeMenu"
+                        class="el-menu-vertical" :collapse="isCollapse" background-color="transparent"
+                        text-color="#334155" active-text-color="#3672E0" router>
                         <el-menu-item index="/tenant-design/home">
                             <i class="el-icon-s-home"></i>
                             <span slot="title">首页</span>
                         </el-menu-item>
-
-                        <!-- 设计分析 -->
-                        <el-submenu index="design">
-                            <template slot="title">
-                                <i class="el-icon-s-data"></i>
-                                <span>设计分析</span>
-                            </template>
-                            <el-submenu index="dataset">
-                                <template slot="title">
-                                    <span>数据集编排</span>
-                                </template>
-                                <el-menu-item index="/tenant-design/dataset/zero-code">
-                                    <span slot="title">零代码编排</span>
-                                </el-menu-item>
-                                <el-menu-item index="/tenant-design/dataset/sql">
-                                    <span slot="title">SQL编排</span>
-                                </el-menu-item>
-                            </el-submenu>
-                            <el-menu-item index="/tenant-design/report">
-                                <span slot="title">报表设计</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/screen">
-                                <span slot="title">大屏设计</span>
-                            </el-menu-item>
-                        </el-submenu>
-
-                        <!-- 产品管理 -->
-                        <el-submenu index="product">
-                            <template slot="title">
-                                <i class="el-icon-s-goods"></i>
-                                <span>产品管理</span>
-                            </template>
-                            <el-submenu index="product-indicator">
-                                <template slot="title">
-                                    <span>指标管理</span>
-                                </template>
-                                <el-menu-item index="/tenant-design/product/indicator">
-                                    <span slot="title">指标定义</span>
-                                </el-menu-item>
-                                <el-menu-item index="/tenant-design/product/indicator/priority">
-                                    <span slot="title">指标优先级管理</span>
-                                </el-menu-item>
-                                <el-menu-item index="/tenant-design/product/indicator/history">
-                                    <span slot="title">指标历史进度查看</span>
-                                </el-menu-item>
-                                <el-menu-item index="/tenant-design/product/indicator/process">
-                                    <span slot="title">指标加工管理</span>
-                                </el-menu-item>
-                            </el-submenu>
-                            <el-menu-item index="/tenant-design/product/report">
-                                <span slot="title">报表管理</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/product/screen">
-                                <span slot="title">大屏管理</span>
-                            </el-menu-item>
-                            <el-submenu index="product-tag">
-                                <template slot="title">
-                                    <span>标签管理</span>
-                                </template>
-                                <el-menu-item index="/tenant-design/product/tag">
-                                    <span slot="title">标签定义</span>
-                                </el-menu-item>
-                                <el-menu-item index="/tenant-design/product/tag/priority">
-                                    <span slot="title">标签优先级管理</span>
-                                </el-menu-item>
-                                <el-menu-item index="/tenant-design/product/tag/history">
-                                    <span slot="title">标签历史进度查看</span>
-                                </el-menu-item>
-                                <el-menu-item index="/tenant-design/product/tag/process">
-                                    <span slot="title">标签加工管理</span>
-                                </el-menu-item>
-                            </el-submenu>
-                            <el-menu-item index="/tenant-design/product/dataset">
-                                <span slot="title">数据集管理</span>
-                            </el-menu-item>
-                        </el-submenu>
-
-                        <!-- 个人中心 -->
-                        <el-submenu index="profile">
-                            <template slot="title">
-                                <i class="el-icon-user"></i>
-                                <span>个人中心</span>
-                            </template>
-                            <el-menu-item index="/tenant-design/profile/dataset-apply">
-                                <span slot="title">数据集申请</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/profile/user-role-apply">
-                                <span slot="title">用户角色申请</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/profile/approval-mine">
-                                <span slot="title">全部审批-我发起的</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/profile/approval-through-me">
-                                <span slot="title">全部审批-流经我的</span>
-                            </el-menu-item>
-                        </el-submenu>
-
-                        <!-- 系统管理 -->
-                        <el-submenu index="system">
-                            <template slot="title">
-                                <i class="el-icon-s-tools"></i>
-                                <span>系统管理</span>
-                            </template>
-                            <el-menu-item index="/tenant-design/system/role-permission">
-                                <span slot="title">角色及权限管理</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/data-catalog">
-                                <span slot="title">数据目录管理</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/local-dataset-publish">
-                                <span slot="title">本地数据集发布</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/menu">
-                                <span slot="title">菜单管理</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/public-dataset-apply">
-                                <span slot="title">公共数据集申请</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/approver-config">
-                                <span slot="title">有权审批人配置</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/datasource">
-                                <span slot="title">数据源管理</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/log">
-                                <span slot="title">日志管理</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/dict">
-                                <span slot="title">字典管理</span>
-                            </el-menu-item>
-                            <el-menu-item index="/tenant-design/system/dataset-whitelist">
-                                <span slot="title">数据集白名单管理</span>
-                            </el-menu-item>
-                        </el-submenu>
-
-                        <!-- 数据资产管理 -->
-                        <el-menu-item index="/tenant-design/asset">
-                            <i class="el-icon-wallet"></i>
-                            <span slot="title">数据资产管理</span>
+                        <el-menu-item disabled>
+                            <i class="el-icon-warning"></i>
+                            <span slot="title">暂无菜单权限</span>
                         </el-menu-item>
                     </el-menu>
                 </el-scrollbar>
@@ -366,6 +328,9 @@ export default {
         }
     },
     mounted() {
+        console.log('Layout mounted, currentModule from store:', this.$store.getters.currentModule)
+        console.log('Layout mounted, userInfo:', this.$store.getters.userInfo)
+
         // 从 localStorage 恢复折叠状态
         const savedCollapse = localStorage.getItem('sidebar_collapse')
         if (savedCollapse !== null) {
@@ -375,20 +340,55 @@ export default {
             this.checkScreenWidth()
         }
 
-        this.currentModule = this.$store.getters.currentModule
-        if (!this.currentModule && this.modules.length > 0) {
-            this.currentModule = this.modules[0].code
-            this.$store.commit('SET_CURRENT_MODULE', this.currentModule)
-        }
-        this.loadMenus()
+        // 监听模块切换事件
+        this.$bus.$on('module-changed', (moduleCode) => {
+            console.log('Layout - received module-changed event:', moduleCode)
+            this.currentModule = moduleCode
+            this.loadMenus()
+        })
+
+        // 初始化模块
+        this.initModuleAndLoadMenus()
 
         // 监听窗口大小变化
         window.addEventListener('resize', this.handleResize)
     },
     beforeDestroy() {
         window.removeEventListener('resize', this.handleResize)
+        this.$bus.$off('module-changed')
     },
     methods: {
+        // 初始化模块并加载菜单
+        async initModuleAndLoadMenus() {
+            // 从store获取当前模块
+            let currentModule = this.$store.getters.currentModule
+            console.log('initModuleAndLoadMenus - currentModule from store:', currentModule)
+
+            // 如果没有当前模块，从用户信息中获取模块列表
+            if (!currentModule) {
+                const userInfo = this.$store.getters.userInfo || {}
+                const modules = userInfo.modules || []
+
+                if (modules.length > 0) {
+                    currentModule = modules[0]
+                } else {
+                    // 使用默认模块A
+                    currentModule = 'A'
+                }
+
+                // 保存到store
+                this.$store.commit('SET_CURRENT_MODULE', currentModule)
+            }
+
+            // 更新本地状态
+            this.currentModule = currentModule
+
+            // 加载菜单
+            console.log('initModuleAndLoadMenus - calling loadMenus with module:', currentModule)
+            await this.loadMenus()
+            console.log('initModuleAndLoadMenus - loadMenus completed')
+        },
+
         // 点击Logo返回首页或切换模块
         goHome() {
             if (this.isTenantDesignMode) {
@@ -398,10 +398,36 @@ export default {
         },
         async loadMenus() {
             try {
-                const res = await getMenuTree({ moduleCode: this.currentModule })
+                const userInfo = this.$store.getters.userInfo || {}
+                const userId = userInfo.userId
+                const moduleCode = this.currentModule
+                // 模块C需要传递租户ID
+                const tenantId = moduleCode === 'C' ? this.currentTenantId : null
+
+                console.log('loadMenus - params:', { userId, moduleCode, tenantId })
+
+                if (!moduleCode) {
+                    console.warn('loadMenus - currentModule is empty, skip loading menus')
+                    return
+                }
+
+                // 模块C且没有选择租户时，不加载菜单
+                if (moduleCode === 'C' && !tenantId) {
+                    console.warn('loadMenus - module C without tenantId, skip loading menus')
+                    this.$store.commit('SET_MENU_LIST', [])
+                    return
+                }
+
+                console.log('loadMenus - calling getMenuTree API...')
+                const res = await getMenuTree({
+                    moduleCode: moduleCode,
+                    userId: userId,
+                    tenantId: tenantId
+                })
+                console.log('loadMenus - API response:', res)
                 this.$store.commit('SET_MENU_LIST', res.data || [])
             } catch (error) {
-                console.error('加载菜单失败:', error)
+                console.error('loadMenus - 加载菜单失败:', error)
             }
         },
         handleModuleChange(val) {
@@ -449,6 +475,8 @@ export default {
             }
             // 触发事件通知 tenant-design 模块刷新数据
             this.$bus && this.$bus.$emit('tenant-change', tenantId)
+            // 租户切换后重新加载菜单
+            this.loadMenus()
         },
         handleMenuSelect(index) {
             // 菜单点击添加轻微动效
@@ -478,10 +506,14 @@ export default {
         },
         // 跳转到租户设计模块
         goToTenantDesign() {
+            // 切换到产品智能定制模块C
+            this.$store.commit('SET_CURRENT_MODULE', 'C')
             this.$router.push({ path: '/tenant-design/home' })
         },
         // 返回工作台
         goToDashboard() {
+            // 返回工作台时，切换回模块A
+            this.$store.commit('SET_CURRENT_MODULE', 'A')
             this.$router.push({ path: '/dashboard' })
         },
         handleLogout() {

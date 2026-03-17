@@ -1,0 +1,1287 @@
+<template>
+  <div class="flow-design-container">
+    <!-- 顶部操作栏 -->
+    <div class="flow-header">
+      <el-input v-model="flowName" placeholder="请输入流程名称" style="width: 200px;"></el-input>
+      <el-input v-if="!currentFlowId" v-model="flowCode" placeholder="请输入流程编码" style="width: 200px; margin-left: 10px;"></el-input>
+      <el-input v-else v-model="flowCode" placeholder="流程编码" style="width: 200px; margin-left: 10px;"></el-input>
+      <el-select v-model="flowModuleCode" placeholder="选择所属模块" style="width: 150px; margin-left: 10px;">
+        <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName" :value="mod.moduleCode"></el-option>
+      </el-select>
+      <el-checkbox v-model="canInitiate" :true-label="1" :false-label="0"
+        style="margin-left: 20px;">允许主动发起</el-checkbox>
+      <el-checkbox v-model="needAttachment" :true-label="1" :false-label="0"
+        style="margin-left: 15px;">需要上传凭证</el-checkbox>
+      <el-button type="warning" @click="openParamDialog" style="margin-left: 10px;">
+        <i class="el-icon-setting"></i> 流程参数
+      </el-button>
+      <el-button type="primary" @click="saveFlow" style="margin-left: 10px;">保存流程</el-button>
+      <el-button @click="$router.back()">返回</el-button>
+    </div>
+
+    <div class="flow-main">
+      <!-- 左侧节点库 -->
+      <div class="flow-node-library">
+        <div class="library-title">节点类型</div>
+        <div class="node-item" @mousedown="startDrag('start', '开始节点')">
+          <i class="el-icon-circle-check"></i> 开始节点
+        </div>
+        <div class="node-item" @mousedown="startDrag('approve', '审批节点')">
+          <i class="el-icon-s-data"></i> 审批节点
+        </div>
+        <div class="node-item" @mousedown="startDrag('notify', '通知节点')">
+          <i class="el-icon-bell"></i> 通知节点
+        </div>
+        <div class="node-item" @mousedown="startDrag('text', '文本节点')">
+          <i class="el-icon-document"></i> 文本节点
+        </div>
+        <div class="node-item" @mousedown="startDrag('end', '结束节点')">
+          <i class="el-icon-circle-close"></i> 结束节点
+        </div>
+      </div>
+
+      <!-- 中间画布 -->
+      <div class="flow-canvas" ref="canvas" @drop="dropNode" @dragover="allowDrop" @click="handleCanvasClick">
+        <!-- SVG连线层 -->
+        <svg class="flow-lines" id="flowLines" @click="onSvgClick">
+          <defs>
+            <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+              <polygon points="0 0, 10 3.5, 0 7" fill="#409eff" />
+            </marker>
+          </defs>
+          <line v-for="line in lines" :key="line.id" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2"
+            stroke="#409eff" stroke-width="2" marker-end="url(#arrowhead)" class="flow-line" :data-line-id="line.id" />
+          <!-- 正在拖拽的连线 -->
+          <line v-if="draggingLine" :x1="draggingLine.x1" :y1="draggingLine.y1" :x2="draggingLine.x2"
+            :y2="draggingLine.y2" stroke="#409eff" stroke-width="2" stroke-dasharray="5,5" />
+        </svg>
+        <div v-if="nodes.length === 0" class="canvas-tip">从左侧拖拽节点到此处</div>
+      </div>
+
+      <!-- 右侧节点配置 -->
+      <div class="flow-node-config">
+        <div v-if="selectedNode" class="config-panel">
+          <div class="config-title">节点配置</div>
+          <el-form :model="nodeForm" label-width="80px" size="small">
+            <el-form-item label="节点名称">
+              <el-input v-model="nodeForm.name"></el-input>
+            </el-form-item>
+
+            <!-- 非开始/结束节点：显示 nodeKey 输入框 -->
+            <el-form-item label="node_key" v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end'">
+              <el-input v-model="nodeForm.nodeKey" placeholder="请输入唯一标识"></el-input>
+            </el-form-item>
+
+            <el-form-item label="节点类型">
+              <el-tag>{{ getNodeTypeName(nodeForm.type) }}</el-tag>
+            </el-form-item>
+
+            <!-- 审批/通知节点：处理人配置 -->
+            <template v-if="nodeForm.type === 'approve' || nodeForm.type === 'notify'">
+              <el-form-item label="处理人类型">
+                <el-radio-group v-model="nodeForm.handlerType" size="small">
+                  <el-radio label="role">按角色</el-radio>
+                  <el-radio label="user">按用户</el-radio>
+                </el-radio-group>
+              </el-form-item>
+
+              <!-- 按角色时：选择模块 -->
+              <el-form-item label="模块" v-if="nodeForm.handlerType === 'role'">
+                <el-select v-model="nodeForm.moduleCode" placeholder="选择模块" @change="onModuleChange"
+                  style="width: 100%;">
+                  <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
+                    :value="mod.moduleCode"></el-option>
+                </el-select>
+              </el-form-item>
+
+              <el-form-item label="处理人" v-if="nodeForm.handlerType === 'role'">
+                <el-select v-model="nodeForm.handlerIds" multiple placeholder="选择角色" style="width: 100%;">
+                  <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
+                    :value="role.id.toString()"></el-option>
+                </el-select>
+              </el-form-item>
+
+              <el-form-item label="处理人" v-if="nodeForm.handlerType === 'user'">
+                <el-select v-model="nodeForm.handlerIds" multiple placeholder="选择用户" style="width: 100%;">
+                  <el-option v-for="user in userList" :key="user.id" :label="user.username"
+                    :value="user.id.toString()"></el-option>
+                </el-select>
+              </el-form-item>
+
+              <!-- 通知节点专属：通知内容 -->
+              <el-form-item label="通知内容" v-if="nodeForm.type === 'notify'">
+                <el-input type="textarea" v-model="nodeForm.notifyContent" rows="3" placeholder="请输入通知内容"></el-input>
+              </el-form-item>
+
+              <!-- 自定义字段配置 -->
+              <el-form-item label="自定义字段">
+                <div class="custom-fields-container">
+                  <div v-for="(field, index) in nodeForm.customFields" :key="index" class="custom-field-item">
+                    <el-input v-model="field.fieldName" placeholder="英文名称" style="width: 40%;"></el-input>
+                    <el-input v-model="field.fieldLabel" placeholder="中文名称" style="width: 40%; margin-left: 5px;"></el-input>
+                    <el-button type="danger" icon="el-icon-delete" size="small" @click="removeCustomField(index)" style="margin-left: 5px;"></el-button>
+                  </div>
+                  <el-button type="text" @click="addCustomField" icon="el-icon-plus" size="small">添加自定义字段</el-button>
+                </div>
+              </el-form-item>
+            </template>
+
+            <!-- 文本节点：仅配置自定义字段（自动通过，用于数据提示） -->
+            <template v-if="nodeForm.type === 'text'">
+              <el-alert title="文本节点会在流程中自动通过，仅用于配置自定义字段进行数据提示" type="info" :closable="false" style="margin-bottom: 15px;"></el-alert>
+              <el-form-item label="自定义字段">
+                <div class="custom-fields-container">
+                  <div v-for="(field, index) in nodeForm.customFields" :key="index" class="custom-field-item">
+                    <el-input v-model="field.fieldName" placeholder="英文名称" style="width: 40%;"></el-input>
+                    <el-input v-model="field.fieldLabel" placeholder="中文名称" style="width: 40%; margin-left: 5px;"></el-input>
+                    <el-button type="danger" icon="el-icon-delete" size="small" @click="removeCustomField(index)" style="margin-left: 5px;"></el-button>
+                  </div>
+                  <el-button type="text" @click="addCustomField" icon="el-icon-plus" size="small">添加自定义字段</el-button>
+                </div>
+              </el-form-item>
+            </template>
+
+            <!-- 操作按钮区域 -->
+            <el-form-item class="config-actions">
+              <div class="action-buttons">
+                <el-button type="primary" @click="saveNodeConfig" size="small" class="save-btn">
+                  <i class="el-icon-check"></i> 保存配置
+                </el-button>
+                <el-button @click="deleteNode" type="danger" size="small" class="delete-btn">删除节点</el-button>
+              </div>
+              <div v-if="saveStatus" class="save-status" :class="saveStatus">
+                <i v-if="saveStatus === 'success'" class="el-icon-success"></i>
+                <i v-else-if="saveStatus === 'error'" class="el-icon-error"></i>
+                {{ saveStatus === 'success' ? '已保存' : '保存失败' }}
+              </div>
+            </el-form-item>
+          </el-form>
+        </div>
+        <div v-else class="config-panel config-empty">
+          <div class="empty-tip">请选择节点进行配置</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 流程参数配置弹窗 -->
+    <el-dialog title="流程参数配置" :visible.sync="paramDialogVisible" width="900px" :close-on-click-modal="false">
+      <div class="param-dialog-content">
+        <div class="param-tip">
+          <i class="el-icon-info"></i>
+          流程参数用于在发起流程时让用户填写自定义信息，支持多种类型：输入框、下拉框、数字、日期、文件、文本域
+        </div>
+
+        <el-table :data="flowParams" border style="width: 100%; margin-top: 15px;" max-height="400">
+          <el-table-column prop="paramName" label="参数名称" min-width="140">
+            <template slot-scope="scope">
+              <el-input v-model="scope.row.paramName" placeholder="参数名称" size="small"></el-input>
+            </template>
+          </el-table-column>
+          <el-table-column prop="paramCode" label="参数编码" min-width="140">
+            <template slot-scope="scope">
+              <el-input v-model="scope.row.paramCode" placeholder="英文字母" size="small"></el-input>
+            </template>
+          </el-table-column>
+          <el-table-column prop="paramType" label="类型" width="120">
+            <template slot-scope="scope">
+              <el-select v-model="scope.row.paramType" placeholder="选择类型" size="small" style="width: 100%;">
+                <el-option label="输入框" value="input"></el-option>
+                <el-option label="下拉框" value="select"></el-option>
+                <el-option label="数字" value="number"></el-option>
+                <el-option label="日期" value="date"></el-option>
+                <el-option label="文件" value="file"></el-option>
+                <el-option label="文本域" value="textarea"></el-option>
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column prop="required" label="必填" width="70">
+            <template slot-scope="scope">
+              <el-checkbox v-model="scope.row.required" :true-label="1" :false-label="0"></el-checkbox>
+            </template>
+          </el-table-column>
+          <el-table-column prop="defaultValue" label="默认值" min-width="140">
+            <template slot-scope="scope">
+              <el-input v-model="scope.row.defaultValue" placeholder="默认值" size="small"></el-input>
+            </template>
+          </el-table-column>
+          <el-table-column prop="optionJson" label="选项配置" min-width="180">
+            <template slot-scope="scope">
+              <el-input v-if="scope.row.paramType === 'select'"
+                v-model="scope.row.optionJson"
+                placeholder='如: [{"label":"男","value":"1"}]'
+                size="small"
+                type="textarea"
+                :rows="2"></el-input>
+              <span v-else class="no-options">非下拉框无需配置</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="80" fixed="right">
+            <template slot-scope="scope">
+              <el-button type="danger" icon="el-icon-delete" size="small"
+                @click="removeParam(scope.$index)"></el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-button type="text" @click="addParam" icon="el-icon-plus" style="margin-top: 10px;">
+          添加参数
+        </el-button>
+      </div>
+      <div slot="footer" class="dialog-footer">
+        <el-button @click="paramDialogVisible = false">取 消</el-button>
+        <el-button type="primary" @click="saveParams">确 定</el-button>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script>
+import { v4 as uuidv4 } from 'uuid'
+import { listFlowDefinition, saveFlowDefinition, updateFlowDefinition, getFlowDefinitionDetail, getFlowTemplateParams, saveFlowTemplateParams } from '@/api/flow'
+import { getUserList } from '@/api'
+import { getModuleList, getRoleList } from '@/api/modules'
+
+export default {
+  name: 'FlowDesign',
+  data() {
+    return {
+      flowName: '',
+      flowCode: '', // 流程编码（新增时可编辑，编辑时只读）
+      flowModuleCode: '', // 流程所属模块
+      canInitiate: 1, // 是否允许主动发起（1允许，0不需要）
+      needAttachment: 0, // 是否需要上传凭证（1需要，0不需要）
+      roleList: [],
+      userList: [],
+      moduleList: [], // 模块列表
+      selectedModule: '', // 选中的模块
+      nodes: [],
+      selectedNode: null,
+      // 当前流程ID（编辑模式用）
+      currentFlowId: null,
+      // 连线相关
+      lines: [],
+      draggingLine: null,
+      lineStartNode: null,
+      lineStartSide: 'right', // 记录连线从哪一侧开始
+      // 保存状态
+      saveStatus: '',
+      // 流程参数相关
+      paramDialogVisible: false,
+      flowParams: [], // 流程参数列表
+      // 节点配置表单
+      nodeForm: {
+        id: '',
+        name: '',
+        nodeKey: '',
+        type: '',
+        handlerType: 'role',
+        handlerIds: [],
+        moduleCode: '', // 所属模块
+        notifyContent: '',
+        customFields: [] // 自定义字段配置
+      }
+    }
+  },
+  mounted() {
+    this.initData()
+    // 检查是否为编辑模式
+    const flowId = this.$route.query.id
+    if (flowId) {
+      this.loadFlow(flowId)
+    }
+  },
+  methods: {
+    // 加载流程数据（编辑模式）
+    async loadFlow(flowId) {
+      try {
+        const res = await getFlowDefinitionDetail(flowId)
+        const flow = res.data || res
+
+        // 填充基本信息
+        this.flowName = flow.flowName
+        this.flowCode = flow.flowCode || ''
+        this.flowModuleCode = flow.moduleCode || ''
+        this.currentFlowId = flow.id
+        this.canInitiate = flow.canInitiate !== undefined && flow.canInitiate !== null ? flow.canInitiate : 1
+        this.needAttachment = flow.needAttachment !== undefined && flow.needAttachment !== null ? flow.needAttachment : 0
+
+        // 解析节点和连线数据
+        if (flow.flowJson) {
+          const flowData = typeof flow.flowJson === 'string' ? JSON.parse(flow.flowJson) : flow.flowJson
+          if (flowData.nodes && flowData.nodes.length > 0) {
+            // 加载节点
+            flowData.nodes.forEach(node => {
+              const nodeStyle = {
+                start: { bg: '#e6f7ff', border: '#1677ff' },
+                approve: { bg: '#ffffff', border: '#333333' },
+                notify: { bg: '#fff7e6', border: '#faad14' },
+                end: { bg: '#fff1f0', border: '#ff4d4f' },
+                text: { bg: '#f0f5ff', border: '#722ed1' }
+              }
+              // 如果没有样式，使用默认样式
+              const style = nodeStyle[node.type] || { bg: '#ffffff', border: '#409eff' }
+              this.nodes.push(node)
+              this.renderNode(node, style)
+            })
+
+            // 加载连线
+            if (flowData.lines) {
+              flowData.lines.forEach(line => {
+                const fromNode = this.nodes.find(n => n.id === line.fromNode)
+                const toNode = this.nodes.find(n => n.id === line.toNode)
+                if (fromNode && toNode) {
+                  // 兼容旧数据：默认从右侧连接到左侧
+                  const fromSide = line.fromSide || 'right'
+                  const toSide = line.toSide || 'left'
+                  this.lines.push({
+                    id: 'line_' + Date.now() + Math.random(),
+                    fromNode: line.fromNode,
+                    toNode: line.toNode,
+                    fromSide: fromSide,
+                    toSide: toSide,
+                    x1: fromSide === 'left' ? fromNode.x : fromNode.x + 120,
+                    y1: fromNode.y + 30,
+                    x2: toSide === 'left' ? toNode.x : toNode.x + 120,
+                    y2: toNode.y + 30
+                  })
+                }
+              })
+            }
+          }
+        }
+
+        this.$message.success('流程数据加载成功')
+      } catch (error) {
+        console.error('加载流程数据失败', error)
+        this.$message.error('加载流程数据失败')
+      }
+    },
+
+    async initData() {
+      try {
+        // 获取模块列表
+        const moduleRes = await getModuleList()
+        console.log(moduleRes);
+
+        this.moduleList = moduleRes.data || []
+
+        // 默认选中第一个模块
+        if (this.moduleList.length > 0) {
+          this.selectedModule = this.moduleList[0].moduleCode
+          this.flowModuleCode = this.moduleList[0].moduleCode // 流程所属模块默认值
+        }
+
+        // 获取角色列表（按模块）
+        await this.loadRoleList()
+
+        // 获取用户列表（全量）
+        const userRes = await getUserList()
+        // /user/list 返回 { data: [...] }
+        this.userList = userRes.data || []
+      } catch (error) {
+        console.error('初始化数据失败', error)
+      }
+    },
+
+    // 按模块加载角色列表
+    async loadRoleList() {
+      try {
+        const roleRes = await getRoleList({
+          pageNum: 1,
+          pageSize: 100,
+          moduleCode: this.selectedModule
+        })
+        // 接口返回格式可能是 { data: { records: [...] } } 或 { data: [...] }
+        if (roleRes.data && roleRes.data.records) {
+          this.roleList = roleRes.data.records
+        } else if (roleRes.data) {
+          this.roleList = roleRes.data
+        } else {
+          this.roleList = []
+        }
+      } catch (error) {
+        console.error('加载角色列表失败', error)
+        this.roleList = []
+      }
+    },
+
+    getNodeTypeName(type) {
+      const typeMap = {
+        start: '开始节点',
+        approve: '审批节点',
+        notify: '通知节点',
+        end: '结束节点',
+        text: '文本节点'
+      }
+      return typeMap[type] || type
+    },
+
+    startDrag(type, name) {
+      const nodeId = uuidv4()
+      const nodeStyle = {
+        start: { bg: '#e6f7ff', border: '#1677ff' },
+        approve: { bg: '#ffffff', border: '#333333' },
+        notify: { bg: '#fff7e6', border: '#faad14' },
+        end: { bg: '#fff1f0', border: '#ff4d4f' },
+        text: { bg: '#f0f5ff', border: '#722ed1' }
+      }
+
+      const nodeData = {
+        id: nodeId,
+        name: name,
+        nodeKey: '',
+        type: type,
+        x: 100 + this.nodes.length * 150,
+        y: 200,
+        handlerType: 'role',
+        handlerIds: [],
+        notifyContent: '',
+        customFields: []
+      }
+
+      this.nodes.push(nodeData)
+      this.renderNode(nodeData, nodeStyle[type])
+      this.selectNode(nodeId)
+    },
+
+    renderNode(nodeData, style) {
+      const nodeDom = document.createElement('div')
+      nodeDom.id = nodeData.id
+      nodeDom.className = 'flow-node'
+      nodeDom.style.position = 'absolute'
+      nodeDom.style.left = nodeData.x + 'px'
+      nodeDom.style.top = nodeData.y + 'px'
+      nodeDom.style.width = '120px'
+      nodeDom.style.height = '60px'
+      nodeDom.style.background = style.bg
+      nodeDom.style.border = `2px solid ${style.border}`
+      nodeDom.style.borderRadius = '6px'
+      nodeDom.style.display = 'flex'
+      nodeDom.style.alignItems = 'center'
+      nodeDom.style.justifyContent = 'center'
+      nodeDom.style.cursor = 'pointer'
+      nodeDom.style.fontSize = '14px'
+      nodeDom.style.fontWeight = '500'
+      nodeDom.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)'
+      nodeDom.style.transition = 'all 0.2s'
+      nodeDom.innerText = nodeData.name
+
+      // 添加左侧连线按钮
+      const leftLineBtn = document.createElement('div')
+      leftLineBtn.className = 'line-handle line-handle-left'
+      leftLineBtn.style.position = 'absolute'
+      leftLineBtn.style.left = '-6px'
+      leftLineBtn.style.top = '50%'
+      leftLineBtn.style.transform = 'translateY(-50%)'
+      leftLineBtn.style.width = '12px'
+      leftLineBtn.style.height = '12px'
+      leftLineBtn.style.background = '#409eff'
+      leftLineBtn.style.borderRadius = '50%'
+      leftLineBtn.style.cursor = 'crosshair'
+      leftLineBtn.style.zIndex = '11'
+      leftLineBtn.title = '拖拽创建连线'
+      nodeDom.appendChild(leftLineBtn)
+
+      // 左侧连线按钮事件
+      leftLineBtn.addEventListener('mousedown', (e) => {
+        e.stopPropagation()
+        this.startLine(nodeData.id, e, 'left')
+      })
+
+      // 添加右侧连线按钮
+      const rightLineBtn = document.createElement('div')
+      rightLineBtn.className = 'line-handle'
+      rightLineBtn.style.position = 'absolute'
+      rightLineBtn.style.right = '-6px'
+      rightLineBtn.style.top = '50%'
+      rightLineBtn.style.transform = 'translateY(-50%)'
+      rightLineBtn.style.width = '12px'
+      rightLineBtn.style.height = '12px'
+      rightLineBtn.style.background = '#409eff'
+      rightLineBtn.style.borderRadius = '50%'
+      rightLineBtn.style.cursor = 'crosshair'
+      rightLineBtn.style.zIndex = '11'
+      rightLineBtn.title = '拖拽创建连线'
+      nodeDom.appendChild(rightLineBtn)
+
+      // 右侧连线按钮事件
+      rightLineBtn.addEventListener('mousedown', (e) => {
+        e.stopPropagation()
+        this.startLine(nodeData.id, e, 'right')
+      })
+
+      nodeDom.addEventListener('click', (e) => {
+        e.stopPropagation()
+        this.selectNode(nodeData.id)
+      })
+
+      // 拖拽移动
+      nodeDom.onmousedown = (e) => {
+        const startX = e.clientX
+        const startY = e.clientY
+        const nodeX = nodeData.x
+        const nodeY = nodeData.y
+
+        const onMouseMove = (ev) => {
+          const dx = ev.clientX - startX
+          const dy = ev.clientY - startY
+          nodeData.x = nodeX + dx
+          nodeData.y = nodeY + dy
+          nodeDom.style.left = nodeData.x + 'px'
+          nodeDom.style.top = nodeData.y + 'px'
+          // 更新相关连线
+          this.updateLines(nodeData.id)
+        }
+
+        const onMouseUp = () => {
+          document.removeEventListener('mousemove', onMouseMove)
+          document.removeEventListener('mouseup', onMouseUp)
+        }
+
+        document.addEventListener('mousemove', onMouseMove)
+        document.addEventListener('mouseup', onMouseUp)
+      }
+
+      this.$refs.canvas.appendChild(nodeDom)
+    },
+
+    selectNode(nodeId) {
+      this.selectedNode = nodeId
+      const node = this.nodes.find(n => n.id === nodeId)
+      if (node) {
+        // 如果节点有模块信息，先设置模块再加载角色
+        const nodeModuleCode = node.moduleCode || this.selectedModule
+        // 解析自定义字段配置
+        let customFields = []
+        if (node.customFields) {
+          if (typeof node.customFields === 'string') {
+            try {
+              customFields = JSON.parse(node.customFields)
+            } catch (e) {
+              customFields = []
+            }
+          } else {
+            customFields = node.customFields
+          }
+        }
+        this.nodeForm = {
+          id: node.id,
+          name: node.name,
+          nodeKey: node.nodeKey || '',
+          type: node.type,
+          handlerType: node.handlerType || 'role',
+          handlerIds: node.handlerIds || [],
+          moduleCode: nodeModuleCode,
+          notifyContent: node.notifyContent || '',
+          customFields: customFields
+        }
+        // 切换到节点对应的模块并加载角色
+        if (nodeModuleCode !== this.selectedModule) {
+          this.selectedModule = nodeModuleCode
+          this.loadRoleList()
+        }
+      }
+    },
+
+    // 添加自定义字段
+    addCustomField() {
+      if (!this.nodeForm.customFields) {
+        this.nodeForm.customFields = []
+      }
+      this.nodeForm.customFields.push({ fieldName: '', fieldLabel: '' })
+    },
+
+    // 删除自定义字段
+    removeCustomField(index) {
+      this.nodeForm.customFields.splice(index, 1)
+    },
+
+    // 模块切换时重新加载角色列表
+    onModuleChange(moduleCode) {
+      this.selectedModule = moduleCode
+      this.loadRoleList()
+      // 清空已选的处理人
+      this.nodeForm.handlerIds = []
+    },
+
+    deselectNode() {
+      this.selectedNode = null
+    },
+
+    // 处理画布点击事件
+    handleCanvasClick(event) {
+      // 检查是否点击了连线
+      if (event.target.classList.contains('flow-line')) {
+        return // 点击连线时不取消节点选中
+      }
+      // 否则取消选中
+      this.selectedNode = null
+    },
+
+    saveNodeConfig() {
+      const node = this.nodes.find(n => n.id === this.nodeForm.id)
+      if (!node) return
+
+      node.name = this.nodeForm.name
+      node.nodeKey = this.nodeForm.nodeKey
+      node.type = this.nodeForm.type
+      node.handlerType = this.nodeForm.handlerType
+      node.handlerIds = this.nodeForm.handlerIds
+      node.moduleCode = this.nodeForm.moduleCode // 保存模块信息
+      node.notifyContent = this.nodeForm.notifyContent
+      node.customFields = this.nodeForm.customFields // 保存自定义字段配置
+
+      // 更新节点显示
+      const nodeDom = document.getElementById(node.id)
+      if (nodeDom) {
+        nodeDom.innerText = node.name
+      }
+
+      // 显示保存状态
+      this.saveStatus = 'success'
+      setTimeout(() => {
+        this.saveStatus = ''
+      }, 2000)
+
+      this.$message.success('节点配置保存成功')
+    },
+
+    deleteNode() {
+      if (!this.selectedNode) return
+
+      // 删除节点相关的连线
+      this.lines = this.lines.filter(l => l.fromNode !== this.selectedNode && l.toNode !== this.selectedNode)
+
+      const nodeDom = document.getElementById(this.selectedNode)
+      if (nodeDom) {
+        nodeDom.remove()
+      }
+
+      this.nodes = this.nodes.filter(n => n.id !== this.selectedNode)
+      this.selectedNode = null
+      this.$message.success('节点删除成功')
+    },
+
+    // 删除连线
+    deleteLine(lineId) {
+      this.lines = this.lines.filter(l => l.id !== lineId)
+      this.$message.success('连线已删除')
+    },
+
+    // SVG点击事件处理
+    onSvgClick(event) {
+      // 检查是否点击了连线
+      const target = event.target
+      if (target.classList.contains('flow-line')) {
+        const lineId = target.getAttribute('data-line-id')
+        if (lineId) {
+          this.$confirm('确定要删除该连线吗？', '提示', {
+            type: 'warning'
+          }).then(() => {
+            this.deleteLine(lineId)
+          }).catch(() => { })
+        }
+      }
+    },
+
+    // 开始连线：可以从节点的左侧或右侧拖拽
+    startLine(nodeId, event, side = 'right') {
+      const node = this.nodes.find(n => n.id === nodeId)
+      if (!node) return
+
+      this.lineStartNode = nodeId
+      this.lineStartSide = side // 记录从哪一侧开始连线
+      const rect = event.target.getBoundingClientRect()
+      const canvasRect = this.$refs.canvas.getBoundingClientRect()
+
+      // 根据起始侧设置连线的起始位置
+      if (side === 'left') {
+        this.draggingLine = {
+          x1: node.x, // 节点左侧
+          y1: node.y + 30,
+          x2: event.clientX - canvasRect.left,
+          y2: event.clientY - canvasRect.top
+        }
+      } else {
+        this.draggingLine = {
+          x1: node.x + 120, // 节点右侧
+          y1: node.y + 30,
+          x2: event.clientX - canvasRect.left,
+          y2: event.clientY - canvasRect.top
+        }
+      }
+
+      // 添加全局鼠标事件
+      document.addEventListener('mousemove', this.onLineDrag)
+      document.addEventListener('mouseup', this.endLine)
+    },
+
+    // 连线拖拽中
+    onLineDrag(event) {
+      if (!this.draggingLine) return
+      const canvasRect = this.$refs.canvas.getBoundingClientRect()
+      this.draggingLine.x2 = event.clientX - canvasRect.left
+      this.draggingLine.y2 = event.clientY - canvasRect.top
+    },
+
+    // 结束连线
+    endLine(event) {
+      if (!this.draggingLine || !this.lineStartNode) {
+        this.cancelLine()
+        return
+      }
+
+      // 检查是否释放到另一个节点上
+      const canvasRect = this.$refs.canvas.getBoundingClientRect()
+      const mouseX = event.clientX - canvasRect.left
+      const mouseY = event.clientY - canvasRect.top
+
+      // 找到鼠标位置下的节点（检测整个节点区域）
+      const targetNode = this.nodes.find(n => {
+        return n.id !== this.lineStartNode &&
+          mouseX >= n.x && mouseX <= n.x + 120 &&
+          mouseY >= n.y && mouseY <= n.y + 60
+      })
+
+      if (targetNode) {
+        // 检查是否已存在连线
+        const exists = this.lines.some(l => l.fromNode === this.lineStartNode && l.toNode === targetNode.id)
+        if (!exists) {
+          // 不能连线到自己
+          if (this.lineStartNode !== targetNode.id) {
+            const fromNode = this.nodes.find(n => n.id === this.lineStartNode)
+
+            // 判断鼠标在目标节点的左侧还是右侧
+            const relativeX = mouseX - targetNode.x
+            let lineX1, lineX2
+
+            // 根据起始侧和结束侧确定连线位置
+            const fromSide = this.lineStartSide || 'right'
+            let toSide = 'right'
+
+            if (this.lineStartSide === 'left') {
+              lineX1 = fromNode.x // 从左侧出发
+            } else {
+              lineX1 = fromNode.x + 120 // 从右侧出发
+            }
+
+            if (relativeX < 60) {
+              // 鼠标在目标节点左侧，连接到左侧
+              lineX2 = targetNode.x
+              toSide = 'left'
+            } else {
+              // 鼠标在目标节点右侧，连接到右侧
+              lineX2 = targetNode.x + 120
+              toSide = 'right'
+            }
+
+            this.lines.push({
+              id: 'line_' + Date.now(),
+              fromNode: this.lineStartNode,
+              toNode: targetNode.id,
+              fromSide: fromSide,
+              toSide: toSide,
+              x1: lineX1,
+              y1: fromNode.y + 30,
+              x2: lineX2,
+              y2: targetNode.y + 30
+            })
+            this.$message.success('连线成功')
+          }
+        }
+      }
+
+      this.cancelLine()
+    },
+
+    // 取消连线
+    cancelLine() {
+      this.draggingLine = null
+      this.lineStartNode = null
+      this.lineStartSide = 'right'
+      document.removeEventListener('mousemove', this.onLineDrag)
+      document.removeEventListener('mouseup', this.endLine)
+    },
+
+    // 更新连线位置（当节点移动时）
+    updateLines(nodeId) {
+      const node = this.nodes.find(n => n.id === nodeId)
+      if (!node) return
+
+      this.lines.forEach(line => {
+        if (line.fromNode === nodeId) {
+          // 根据起始侧更新位置
+          line.x1 = line.fromSide === 'left' ? node.x : node.x + 120
+          line.y1 = node.y + 30
+        }
+        if (line.toNode === nodeId) {
+          // 根据结束侧更新位置
+          line.x2 = line.toSide === 'left' ? node.x : node.x + 120
+          line.y2 = node.y + 30
+        }
+      })
+    },
+
+    allowDrop(e) {
+      e.preventDefault()
+    },
+
+    dropNode(e) {
+      e.preventDefault()
+    },
+
+    // 打开流程参数配置弹窗
+    async openParamDialog() {
+      this.paramDialogVisible = true
+      // 如果是编辑模式，加载已有参数
+      if (this.currentFlowId) {
+        await this.loadFlowParams()
+      }
+    },
+
+    // 加载流程参数
+    async loadFlowParams() {
+      try {
+        const res = await getFlowTemplateParams(this.currentFlowId)
+        if (res.data && res.data.length > 0) {
+          this.flowParams = res.data.map(p => ({
+            id: p.id,
+            paramCode: p.paramCode,
+            paramName: p.paramName,
+            paramType: p.paramType,
+            required: p.required || 0,
+            defaultValue: p.defaultValue || '',
+            optionJson: p.optionJson || ''
+          }))
+        } else {
+          this.flowParams = []
+        }
+      } catch (error) {
+        console.error('加载流程参数失败', error)
+        this.flowParams = []
+      }
+    },
+
+    // 添加参数
+    addParam() {
+      this.flowParams.push({
+        paramCode: '',
+        paramName: '',
+        paramType: 'input',
+        required: 0,
+        defaultValue: '',
+        optionJson: ''
+      })
+    },
+
+    // 删除参数
+    removeParam(index) {
+      this.flowParams.splice(index, 1)
+    },
+
+    // 保存参数配置
+    async saveParams() {
+      // 验证参数
+      for (let i = 0; i < this.flowParams.length; i++) {
+        const param = this.flowParams[i]
+        if (!param.paramName) {
+          this.$message.error(`第${i + 1}行：请输入参数名称`)
+          return
+        }
+        if (!param.paramCode) {
+          this.$message.error(`第${i + 1}行：请输入参数编码`)
+          return
+        }
+        // 校验参数编码格式（只能包含字母、数字、下划线）
+        if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(param.paramCode)) {
+          this.$message.error(`第${i + 1}行：参数编码只能包含字母、数字、下划线，且以字母开头`)
+          return
+        }
+      }
+
+      // 检查编码是否有重复
+      const codes = this.flowParams.map(p => p.paramCode)
+      const duplicateCodes = codes.filter((code, index) => codes.indexOf(code) !== index)
+      if (duplicateCodes.length > 0) {
+        this.$message.error(`参数编码 ${duplicateCodes[0]} 重复，请修改`)
+        return
+      }
+
+      try {
+        // 保存参数到后端
+        if (this.currentFlowId) {
+          await saveFlowTemplateParams(this.currentFlowId, this.flowParams)
+          this.$message.success('参数配置保存成功')
+        } else {
+          // 新建流程时，先保存流程，再保存参数
+          this.$message.info('请先保存流程，再配置参数')
+        }
+        this.paramDialogVisible = false
+      } catch (error) {
+        console.error('保存参数失败', error)
+        this.$message.error('保存参数失败：' + (error.message || '未知错误'))
+      }
+    },
+
+    async saveFlow() {
+      if (!this.flowName) {
+        this.$message.error('请输入流程名称')
+        return
+      }
+
+      if (!this.flowCode || !this.flowCode.trim()) {
+        this.$message.error('请输入流程编码')
+        return
+      }
+
+      // 校验节点：必须包含开始和结束节点
+      const hasStart = this.nodes.some(n => n.type === 'start')
+      const hasEnd = this.nodes.some(n => n.type === 'end')
+      if (!hasStart || !hasEnd) {
+        this.$message.error('流程必须包含开始节点和结束节点')
+        return
+      }
+
+      // 校验节点：除开始和结束节点外，每个节点必须填写 node_key
+      const nodeKeySet = new Set()
+      for (let i = 0; i < this.nodes.length; i++) {
+        const node = this.nodes[i]
+        if (node.type !== 'start' && node.type !== 'end') {
+          if (!node.nodeKey || !node.nodeKey.trim()) {
+            this.$message.error(`节点"${node.name}"的node_key不能为空，请先在节点配置中设置`)
+            // 选中有问题的节点
+            this.selectNode(node.id)
+            return
+          }
+          // 校验 node_key 唯一性
+          if (nodeKeySet.has(node.nodeKey.trim())) {
+            this.$message.error(`节点"${node.name}"的node_key"${node.nodeKey}"与其他节点重复，请修改`)
+            this.selectNode(node.id)
+            return
+          }
+          nodeKeySet.add(node.nodeKey.trim())
+        }
+      }
+
+      // 组装流程数据
+      const flowData = {
+        id: this.currentFlowId, // 更新时携带ID
+        flowName: this.flowName,
+        flowCode: this.flowCode || 'FLOW_' + Date.now(), // 使用用户输入的编码或自动生成
+        moduleCode: this.flowModuleCode, // 流程所属模块
+        canInitiate: this.canInitiate,
+        needAttachment: this.needAttachment,
+        flowJson: JSON.stringify({
+          nodes: this.nodes,
+          lines: this.lines.map(l => ({
+            fromNode: l.fromNode,
+            toNode: l.toNode,
+            fromSide: l.fromSide || 'right',
+            toSide: l.toSide || 'left'
+          }))
+        }),
+        nodes: this.nodes.map((n, index) => ({
+          uuid: n.id, // 传递节点ID用于排序
+          nodeKey: n.nodeKey || (n.type + '_' + (index + 1)), // 使用用户输入的nodeKey，没有则自动生成
+          nodeName: n.name,
+          nodeType: n.type,
+          handlerType: n.handlerType,
+          handlerIds: n.handlerIds.join(','),
+          moduleCode: n.moduleCode || '',
+          notifyContent: n.notifyContent || '',
+          customFields: n.customFields ? JSON.stringify(n.customFields) : ''
+        })),
+        // 添加连线数据
+        lines: this.lines.map(l => ({
+          fromNode: l.fromNode,
+          toNode: l.toNode,
+          fromSide: l.fromSide || 'right',
+          toSide: l.toSide || 'left'
+        }))
+      }
+
+      try {
+        let savedFlowId = this.currentFlowId
+        if (this.currentFlowId) {
+          // 编辑模式：更新流程
+          await updateFlowDefinition(flowData)
+          this.$message.success('流程更新成功')
+        } else {
+          // 新建模式
+          const userId = this.$store.getters.userId || 1
+          const res = await saveFlowDefinition(flowData, userId)
+          // 获取保存后的流程ID
+          savedFlowId = res.data || res.id
+          this.currentFlowId = savedFlowId
+          this.$message.success('流程保存成功')
+        }
+
+        // 保存流程参数配置
+        if (this.flowParams.length > 0 && savedFlowId) {
+          try {
+            await saveFlowTemplateParams(savedFlowId, this.flowParams)
+          } catch (paramError) {
+            console.error('保存流程参数失败', paramError)
+            // 参数保存失败不影响流程保存成功的结果
+          }
+        }
+
+        this.$router.push('/flow/definition/list')
+      } catch (error) {
+        this.$message.error('保存失败：' + (error.message || '未知错误'))
+      }
+    }
+  }
+}
+</script>
+
+<style scoped>
+.flow-design-container {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 60px);
+}
+
+.flow-header {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  background: #fff;
+  border-bottom: 1px solid #eee;
+}
+
+.flow-main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.flow-node-library {
+  width: 150px;
+  background: #f5f7fa;
+  padding: 10px;
+  border-right: 1px solid #eee;
+}
+
+.library-title {
+  font-weight: bold;
+  margin-bottom: 10px;
+  padding: 0 10px;
+}
+
+.node-item {
+  height: 45px;
+  line-height: 45px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  cursor: move;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.node-item:hover {
+  border-color: #409eff;
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.2);
+}
+
+.flow-canvas {
+  flex: 1;
+  background: #fff;
+  position: relative;
+  overflow: auto;
+  min-height: 400px;
+}
+
+.flow-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.flow-line {
+  pointer-events: stroke;
+  cursor: pointer;
+  transition: stroke-width 0.2s, stroke 0.2s;
+}
+
+.flow-line:hover {
+  stroke-width: 4;
+  stroke: #f56c6c;
+}
+
+.canvas-tip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #999;
+  font-size: 16px;
+}
+
+.flow-node {
+  z-index: 10;
+}
+
+.flow-node:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+
+.flow-node:hover .line-handle {
+  transform: translateY(-50%) scale(1.2);
+}
+
+.flow-node:hover .line-handle-left {
+  transform: translateY(-50%) scale(1.2);
+}
+
+.flow-node-config {
+  width: 380px;
+  background: #f5f7fa;
+  border-left: 1px solid #eee;
+  padding: 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.config-panel {
+  background: #fff;
+  border-radius: 6px;
+  padding: 15px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* 表单样式优化 */
+.config-panel .el-form-item {
+  margin-bottom: 12px;
+}
+
+.config-panel .el-form-item__label {
+  padding: 0 8px 0 0;
+  color: #606266;
+}
+
+.config-panel .el-input__inner,
+.config-panel .el-textarea__inner,
+.config-panel .el-select {
+  border-radius: 4px;
+}
+
+.config-title {
+  font-weight: bold;
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eee;
+  color: #303133;
+  font-size: 15px;
+}
+
+.config-actions {
+  margin-top: 20px;
+  margin-bottom: 0;
+}
+
+.config-actions .el-button {
+  text-align: center;
+  width: 100%;
+  padding-left: 12px;
+  padding-right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.config-actions .el-button i {
+  margin-right: 4px;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.save-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.delete-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.save-status {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.save-status.success {
+  color: #67c23a;
+  background-color: #f0f9eb;
+}
+
+.save-status.error {
+  color: #f56c6c;
+  background-color: #fef0f0;
+}
+
+.config-empty {
+  text-align: center;
+  padding: 50px 20px;
+}
+
+.empty-tip {
+  color: #999;
+}
+
+.custom-fields-container {
+  width: 100%;
+}
+
+.custom-field-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.custom-field-item .el-input {
+  flex: 1;
+}
+
+/* 流程参数弹窗样式 */
+.param-dialog-content {
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+.param-tip {
+  padding: 10px 15px;
+  background: #f0f9eb;
+  color: #67c23a;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.param-tip i {
+  margin-right: 5px;
+}
+
+.no-options {
+  color: #999;
+  font-size: 12px;
+}
+</style>

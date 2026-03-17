@@ -9,6 +9,49 @@ export function getTenantList(params) {
   })
 }
 
+// 分页获取租户列表
+export function getTenantPage(params) {
+  return request({
+    url: '/tenant/page',
+    method: 'get',
+    params
+  })
+}
+
+// 获取租户详情
+export function getTenantById(id) {
+  return request({
+    url: `/tenant/${id}`,
+    method: 'get'
+  })
+}
+
+// 新增租户
+export function saveTenant(data) {
+  return request({
+    url: '/tenant',
+    method: 'post',
+    data
+  })
+}
+
+// 更新租户
+export function updateTenant(data) {
+  return request({
+    url: '/tenant',
+    method: 'put',
+    data
+  })
+}
+
+// 删除租户
+export function deleteTenant(id) {
+  return request({
+    url: `/tenant/${id}`,
+    method: 'delete'
+  })
+}
+
 // 获取当前租户信息
 export function getCurrentTenant() {
   return request({

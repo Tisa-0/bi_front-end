@@ -14,7 +14,7 @@
           <div class="logo-wrapper">
             <i class="el-icon-lock logo-icon"></i>
           </div>
-          <h1 class="login-title">权限管理系统</h1>
+          <h1 class="login-title">BI智慧工作台</h1>
           <p class="login-subtitle">Rights Management System</p>
         </div>
 

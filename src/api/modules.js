@@ -262,18 +262,18 @@ export function deleteRole(id) {
     method: 'delete'
   })
 }
-export function getRoleMenus(roleId, moduleCode) {
+export function getRoleMenus(roleId, moduleCode, tenantId) {
   return request({
     url: `/role/${roleId}/menus`,
     method: 'get',
-    params: { moduleCode }
+    params: { moduleCode, tenantId }
   })
 }
-export function bindRoleMenus(roleId, data) {
+export function bindRoleMenus(roleId, data, tenantId) {
   return request({
     url: `/role/${roleId}/menus`,
     method: 'post',
-    data
+    data: { ...data, tenantId }
   })
 }
 export function getRoleUsers(roleId) {
@@ -298,41 +298,43 @@ export function bindRoleApis(roleId, data) {
   })
 }
 
-export function getRoleUserList(roleId) {
+export function getRoleUserList(roleId, moduleCode, tenantId) {
   return request({
     url: `/role/user/list/${roleId}`,
-    method: 'get'
+    method: 'get',
+    params: { moduleCode, tenantId }
   })
 }
 
-export function getOptionalUsers(roleId, params) {
+export function getOptionalUsers(roleId, params, tenantId) {
   return request({
     url: `/role/user/optional/${roleId}`,
     method: 'get',
-    params
+    params: { ...params, tenantId }
   })
 }
 
-export function bindRoleUsersBatch(data) {
+export function bindRoleUsersBatch(data, tenantId) {
   return request({
     url: '/role/user/bind',
     method: 'post',
-    data
+    data: { ...data, tenantId }
   })
 }
 
-export function unbindRoleUsers(data) {
+export function unbindRoleUsers(data, tenantId) {
   return request({
     url: '/role/user/unbind',
     method: 'post',
-    data
+    data: { ...data, tenantId }
   })
 }
 
-export function clearRoleUsers(roleId) {
+export function clearRoleUsers(roleId, moduleCode, tenantId) {
   return request({
     url: `/role/user/clear/${roleId}`,
-    method: 'post'
+    method: 'post',
+    params: { moduleCode, tenantId }
   })
 }
 

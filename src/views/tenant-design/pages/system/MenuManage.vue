@@ -66,6 +66,11 @@
         <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="650px" class="modern-dialog"
             :close-on-click-modal="false" @closed="handleDialogClosed">
             <el-form :model="form" :rules="rules" ref="form" label-width="100px" class="modern-form">
+                <el-form-item label="所属模块" prop="moduleCode">
+                    <el-select v-model="form.moduleCode" placeholder="请选择模块" style="width: 100%" @change="handleModuleChange">
+                        <el-option v-for="module in moduleList" :key="module.moduleCode" :label="module.moduleName" :value="module.moduleCode"></el-option>
+                    </el-select>
+                </el-form-item>
                 <el-form-item label="父级菜单" prop="parentId">
                     <el-cascader v-model="parentIdPath" :options="menuTreeOptions"
                         :props="{ expandTrigger: 'hover', label: 'menuName', value: 'id', checkStrictly: true, emitPath: false }"
@@ -118,7 +123,8 @@ import {
     saveProductCustomMenu,
     syncProductCustomMenu,
     initTenantMenuStatus,
-    getTenantList
+    getTenantList,
+    getModuleList
 } from '@/api/modules'
 
 export default {
@@ -150,6 +156,8 @@ export default {
             tenantLoading: false,
             tenantList: [],
             currentTenantId: '',
+            // 模块列表
+            moduleList: [],
             form: {
                 id: null,
                 parentId: 0,
@@ -158,9 +166,14 @@ export default {
                 component: '',
                 sort: 0,
                 status: 1,
-                moduleCode: 'C'
+                moduleCode: ''
             },
             rules: {
+                moduleCode: [{
+                    required: true,
+                    message: '请选择所属模块',
+                    trigger: 'change'
+                }],
                 menuName: [{
                     required: true,
                     message: '请输入菜单名称',
@@ -203,6 +216,7 @@ export default {
         }
     },
     mounted() {
+        this.loadModuleList()
         this.loadTenantList()
         // 监听租户切换事件
         this.$bus && this.$bus.$on('tenant-change', this.handleExternalTenantChange)
@@ -256,6 +270,21 @@ export default {
             await this.initTenantMenuStatusIfNeeded(tenantId)
             this.loadData()
             this.loadMenuTreeOptions()
+        },
+        // 加载模块列表
+        async loadModuleList() {
+            try {
+                const res = await getModuleList()
+                this.moduleList = res.data || res || []
+                console.log('模块列表数据:', JSON.stringify(this.moduleList))
+            } catch (error) {
+                console.error('加载模块列表失败:', error)
+                this.moduleList = []
+            }
+        },
+        // 模块选择变化
+        handleModuleChange(value) {
+            console.log('选择的moduleCode:', value, '模块名称:', this.moduleList.find(m => m.moduleCode === value)?.moduleName)
         },
         // 外部触发的租户切换
         async handleExternalTenantChange(tenantId) {
@@ -327,7 +356,7 @@ export default {
                 component: '',
                 sort: 0,
                 status: 1,
-                moduleCode: 'C'
+                moduleCode: ''
             }
             this.parentIdPath = null
             this.dialogVisible = true
@@ -343,7 +372,7 @@ export default {
                 component: '',
                 sort: 0,
                 status: 1,
-                moduleCode: 'C'
+                moduleCode: row.moduleCode || ''
             }
             this.parentIdPath = row.id
             this.dialogVisible = true
@@ -357,6 +386,8 @@ export default {
         },
         handleSubmit() {
             this.$refs.form.validate(valid => {
+                console.log('表单验证结果:', valid)
+                console.log('表单数据:', JSON.stringify(this.form))
                 if (valid) {
                     this.submitLoading = true
                     // 处理 parentId
@@ -371,6 +402,7 @@ export default {
 
                     if (this.dialogType === 'add') {
                         // 新增：创建全局记录并为所有租户生成状态记录
+                        console.log('提交表单数据:', JSON.stringify(this.form))
                         saveProductCustomMenu(this.form, this.allTenantIds).then(() => {
                             handleSuccess(true)
                         }).catch(err => {

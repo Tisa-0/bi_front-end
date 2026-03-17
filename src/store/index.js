@@ -30,6 +30,8 @@ export default new Vuex.Store({
     SET_CURRENT_MODULE(state, moduleCode) {
       state.currentModule = moduleCode
       localStorage.setItem('currentModule', moduleCode)
+      // 触发事件通知菜单加载
+      Vue.prototype.$bus.$emit('module-changed', moduleCode)
     },
     SET_MENU_LIST(state, menuList) {
       state.menuList = menuList
@@ -62,9 +64,8 @@ export default new Vuex.Store({
         commit('SET_TOKEN', userInfo.token)
         commit('SET_USER_INFO', userInfo)
         commit('SET_MODULES', userInfo.modules || [])
-        if (userInfo.modules && userInfo.modules.length > 0) {
-          commit('SET_CURRENT_MODULE', userInfo.modules[0])
-        }
+        // 每次登录后，默认使用模块A
+        commit('SET_CURRENT_MODULE', 'A')
         resolve()
       })
     },

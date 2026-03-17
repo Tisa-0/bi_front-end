@@ -332,6 +332,7 @@ export default {
       // 租户相关（模块C）
       tenantList: [],
       selectedTenantId: null,
+      currentTenantId: null,
       // API相关
       apiDialogVisible: false,
       apiLoading: false,
@@ -361,21 +362,43 @@ export default {
     },
     modules() {
       const storeModules = this.$store.getters.modules
-      return (storeModules && storeModules.length > 0) ? storeModules : [
+      const defaultModules = [
         { code: 'A', label: 'BI工作台' },
         { code: 'B', label: '灵活查询中心' },
         { code: 'C', label: '产品智能定制' }
       ]
+      if (!storeModules || storeModules.length === 0) {
+        return defaultModules
+      }
+      // 如果storeModules是字符串数组，转换为对象数组
+      if (typeof storeModules[0] === 'string') {
+        return storeModules.map(code => {
+          const found = defaultModules.find(m => m.code === code)
+          return found ? found : { code: code, label: code }
+        })
+      }
+      return storeModules
     }
   },
   watch: {
     currentModule: {
       handler(newModule) {
+        this.searchForm.moduleCode = newModule
         this.pageNum = 1
         this.loadTenants()
         this.loadData()
       },
       immediate: true
+    },
+    'searchForm.moduleCode': {
+      handler(newModule) {
+        if (newModule === 'C') {
+          this.loadTenants()
+        } else {
+          this.tenantList = []
+          this.selectedTenantId = null
+        }
+      }
     }
   },
   mounted() {
@@ -404,7 +427,9 @@ export default {
       })
     },
     loadTenants() {
-      if (this.currentModule === 'C') {
+      // 使用搜索表单中选择的模块，而不是全局当前模块
+      const moduleCode = this.searchForm.moduleCode || this.currentModule
+      if (moduleCode === 'C') {
         getTenantList({ moduleCode: 'C' }).then(res => {
           this.tenantList = res.data || []
           if (this.tenantList.length > 0) {
@@ -438,7 +463,9 @@ export default {
     },
     handleModuleChange() {
       this.selectedTenantId = null
+      this.tenantList = []
       this.pageNum = 1
+      this.loadTenants()
       this.loadData()
     },
     handleSizeChange(val) {
@@ -452,9 +479,11 @@ export default {
     handleAdd() {
       this.dialogType = 'add'
       this.dialogTitle = '新增角色'
-      const formData = { id: null, roleName: '', roleCode: '', description: '', moduleCode: this.currentModule }
+      // 使用搜索表单中选择的模块，而不是全局当前模块
+      const moduleCode = this.searchForm.moduleCode || this.currentModule
+      const formData = { id: null, roleName: '', roleCode: '', description: '', moduleCode: moduleCode }
       // 模块C需要设置租户ID
-      if (this.currentModule === 'C') {
+      if (moduleCode === 'C') {
         formData.tenantId = this.selectedTenantId
       }
       this.form = formData
@@ -470,7 +499,12 @@ export default {
       this.$refs.form.validate(valid => {
         if (valid) {
           this.submitLoading = true
-          this.form.moduleCode = this.currentModule
+          // 使用搜索表单中选择的模块，而不是全局当前模块
+          this.form.moduleCode = this.searchForm.moduleCode || this.currentModule
+          // 模块C需要设置租户ID
+          if (this.form.moduleCode === 'C') {
+            this.form.tenantId = this.selectedTenantId
+          }
           const fn = this.dialogType === 'add' ? addRole : updateRole
           fn(this.form).then(() => {
             this.$message.success(this.dialogType === 'add' ? '新增成功' : '修改成功')
@@ -497,11 +531,14 @@ export default {
     },
     handleBindMenu(row) {
       this.currentRoleId = row.id
-      this.currentModule = this.$store.getters.currentModule
-      getMenuList({ moduleCode: this.currentModule }).then(res => {
+      // 使用搜索表单中的模块编码，确保显示对应模块的菜单
+      const moduleCode = this.searchForm.moduleCode || this.currentModule
+      // 模块C使用当前选择的租户ID
+      const tenantId = this.searchForm.moduleCode === 'C' ? this.selectedTenantId : null
+      getMenuList({ moduleCode: moduleCode }).then(res => {
         this.menuTreeData = this.buildTree(res.data || [])
       })
-      getRoleMenus(row.id, this.currentModule).then(res => {
+      getRoleMenus(row.id, moduleCode, tenantId).then(res => {
         this.selectedMenuIds = res.data || []
       })
       this.menuDialogVisible = true
@@ -509,7 +546,11 @@ export default {
     handleBindMenuSubmit() {
       this.menuLoading = true
       const menuIds = this.$refs.menuTree.getCheckedKeys()
-      bindRoleMenus(this.currentRoleId, { menuIds, moduleCode: this.currentModule }).then(() => {
+      // 使用搜索表单中的模块编码，确保绑定对应模块的菜单
+      const moduleCode = this.searchForm.moduleCode || this.currentModule
+      // 模块C使用当前选择的租户ID
+      const tenantId = this.searchForm.moduleCode === 'C' ? this.selectedTenantId : null
+      bindRoleMenus(this.currentRoleId, { menuIds, moduleCode: moduleCode }, tenantId).then(() => {
         this.$message.success('绑定成功')
         this.menuDialogVisible = false
       }).finally(() => {
@@ -518,18 +559,20 @@ export default {
     },
     handleBindApi(row) {
       this.currentRoleId = row.id
-      this.currentModule = this.$store.getters.currentModule
-      getApiList({ moduleCode: this.currentModule }).then(res => {
+      // 使用搜索表单中的模块编码，确保显示对应模块的接口
+      const moduleCode = this.searchForm.moduleCode || this.currentModule
+      getApiList({ moduleCode: moduleCode }).then(res => {
         this.allApis = res.data.records || []
       })
-      getRoleApis(row.id, this.currentModule).then(res => {
+      getRoleApis(row.id, moduleCode).then(res => {
         this.selectedApiIds = res.data || []
       })
       this.apiDialogVisible = true
     },
     handleBindApiSubmit() {
       this.apiLoading = true
-      bindRoleApis(this.currentRoleId, { apiIds: this.selectedApiIds, moduleCode: this.currentModule }).then(() => {
+      const moduleCode = this.searchForm.moduleCode || this.currentModule
+      bindRoleApis(this.currentRoleId, { apiIds: this.selectedApiIds, moduleCode: moduleCode }).then(() => {
         this.$message.success('绑定成功')
         this.apiDialogVisible = false
       }).finally(() => {
@@ -539,13 +582,16 @@ export default {
     // ============ 角色成员维护方法 ============
     handleBindUser(row) {
       this.currentRoleId = row.id
-      this.currentModule = this.$store.getters.currentModule
+      // 使用搜索表单中的模块编码，确保显示对应模块的成员
+      this.currentModule = this.searchForm.moduleCode || this.$store.getters.currentModule
+      // 模块C使用当前选择的租户ID
+      this.currentTenantId = this.searchForm.moduleCode === 'C' ? this.selectedTenantId : null
       this.loadRoleUsers()
       this.loadOptionalUsers()
       this.userDialogVisible = true
     },
     loadRoleUsers() {
-      getRoleUserList(this.currentRoleId).then(res => {
+      getRoleUserList(this.currentRoleId, this.currentModule, this.currentTenantId).then(res => {
         this.selectedUserList = res.data || []
       })
     },
@@ -555,7 +601,7 @@ export default {
         status: this.optionalSearchForm.status,
         pageNum: this.optionalPagination.pageNum,
         pageSize: this.optionalPagination.pageSize
-      }).then(res => {
+      }, this.currentTenantId).then(res => {
         this.optionalUserList = res.data || []
         this.optionalPagination.total = res.data?.length || 0
       })
@@ -581,7 +627,7 @@ export default {
         roleId: this.currentRoleId,
         userIds: userIds,
         moduleCode: this.currentModule
-      }).then(res => {
+      }, this.currentTenantId).then(res => {
         this.$message.success(res.data.message)
         this.selectedOptionalUsers = []
         this.loadRoleUsers()
@@ -597,8 +643,9 @@ export default {
       }).then(() => {
         unbindRoleUsers({
           roleId: this.currentRoleId,
-          userIds: [row.id]
-        }).then(res => {
+          userIds: [row.id],
+          moduleCode: this.currentModule
+        }, this.currentTenantId).then(res => {
           this.$message.success(res.data.message)
           this.loadRoleUsers()
           this.loadOptionalUsers()

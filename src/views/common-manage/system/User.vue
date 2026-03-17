@@ -3,11 +3,6 @@
         <!-- 搜索栏 -->
         <div class="search-bar">
             <el-form :inline="true" :model="searchForm" class="search-form">
-                <el-form-item label="模块">
-                    <el-select v-model="searchForm.moduleCode" placeholder="请选择模块" @change="handleModuleChange" clearable>
-                        <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
-                    </el-select>
-                </el-form-item>
                 <el-form-item label="用户名">
                     <el-input v-model="searchForm.username" placeholder="请输入用户名" clearable
                         @keyup.enter.native="handleSearch"></el-input>
@@ -98,13 +93,21 @@
 
         <!-- 绑定角色弹窗 -->
         <el-dialog title="绑定角色" :visible.sync="roleDialogVisible" width="500px" class="modern-dialog"
-            :close-on-click-modal="false">
-            <el-form v-if="currentModuleCode === 'C'" label-width="80px">
-                <el-form-item label="选择租户">
-                    <el-select v-model="selectedTenantId" placeholder="请选择租户" style="width: 200px;"
-                        @change="handleTenantChange">
-                        <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
-                            :value="tenant.tenantCode"></el-option>
+            :close-on-click-modal="false" @closed="handleRoleDialogClosed">
+            <!-- 模块选择（移动到弹窗内） -->
+            <el-form label-width="80px">
+                <el-form-item label="选择模块">
+                    <el-select v-model="roleDialogModuleCode" placeholder="请选择模块" style="width: 100%"
+                        @change="handleRoleModuleChange">
+                        <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
+                    </el-select>
+                </el-form-item>
+                <!-- 模块C时显示租户下拉框 -->
+                <el-form-item label="选择租户" v-if="roleDialogModuleCode === 'C'">
+                    <el-select v-model="roleDialogTenantId" placeholder="请选择租户" style="width: 100%"
+                        @change="handleRoleTenantChange">
+                        <el-option v-for="tenant in roleDialogTenantList" :key="tenant.tenantCode"
+                            :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
                     </el-select>
                 </el-form-item>
             </el-form>
@@ -113,10 +116,13 @@
                 已选择 <span class="count">{{ selectedRoles.length }}</span> 个角色
             </div>
             <el-checkbox-group v-model="selectedRoles" class="role-checkbox-group">
-                <el-checkbox v-for="role in allRoles" :key="role.id" :label="role.id" class="role-checkbox">
+                <el-checkbox v-for="role in roleDialogRoles" :key="role.id" :label="role.id" class="role-checkbox">
                     {{ role.roleName }}
                 </el-checkbox>
             </el-checkbox-group>
+            <div v-if="roleDialogRoles.length === 0" class="empty-role-tip">
+                <el-empty description="暂无角色数据" :image-size="60"></el-empty>
+            </div>
             <span slot="footer" class="dialog-footer">
                 <el-button @click="roleDialogVisible = false" class="cancel-btn">取 消</el-button>
                 <el-button type="primary" @click="handleBindRoleSubmit" :loading="roleLoading" class="submit-btn">
@@ -249,12 +255,12 @@ export default {
             roleDialogVisible: false,
             roleLoading: false,
             currentUserId: null,
-            allRoles: [],
+            // 绑定角色弹窗内的变量
+            roleDialogModuleCode: 'A',
+            roleDialogTenantId: null,
+            roleDialogTenantList: [],
+            roleDialogRoles: [],
             selectedRoles: [],
-            // 租户相关（模块C）
-            tenantList: [],
-            selectedTenantId: null,
-            currentModule: '',
             // 资产管理相关数据
             assetDialogVisible: false,
             assetDialogTitle: '',
@@ -283,29 +289,20 @@ export default {
         }
     },
     mounted() {
-        this.currentModule = this.$store.getters.currentModule
-        this.searchForm.moduleCode = this.currentModule
         this.loadData()
-        this.loadRoles()
     },
     watch: {
-        currentModuleCode: {
-            handler(newModule) {
-                this.currentModule = newModule
-                this.loadRoles()
-            },
-            immediate: true
-        },
         roleDialogVisible(val) {
-            // 弹窗打开时，确保模块C的租户列表已加载
-            if (val && this.currentModule === 'C' && this.tenantList.length === 0) {
-                getTenantList({ moduleCode: 'C' }).then(res => {
-                    this.tenantList = res.data || []
-                    if (this.tenantList.length > 0) {
-                        this.selectedTenantId = this.tenantList[0].tenantCode
-                        this.loadRolesByTenant()
-                    }
-                })
+            // 弹窗打开时初始化
+            if (val) {
+                this.roleDialogModuleCode = 'A'
+                this.roleDialogTenantId = null
+                this.roleDialogTenantList = []
+                this.roleDialogRoles = []
+                this.selectedRoles = []
+                // 加载角色和用户已绑定的角色
+                this.loadRoleDialogRoles()
+                this.loadUserBoundRoles()
             }
         }
     },
@@ -315,8 +312,7 @@ export default {
             getUserList({
                 pageNum: this.pageNum,
                 pageSize: this.pageSize,
-                username: this.searchForm.username,
-                moduleCode: this.searchForm.moduleCode
+                username: this.searchForm.username
             }).then(res => {
                 this.tableData = res.data.records || []
                 this.total = res.data.total || 0
@@ -324,38 +320,63 @@ export default {
                 this.tableLoading = false
             })
         },
-        loadRoles() {
-            // 模块C需要先加载租户列表
-            if (this.currentModule === 'C') {
-                getTenantList({ moduleCode: 'C' }).then(res => {
-                    this.tenantList = res.data || []
-                    if (this.tenantList.length > 0) {
-                        this.selectedTenantId = this.tenantList[0].tenantCode
-                        this.loadRolesByTenant()
-                    } else {
-                        this.allRoles = []
-                    }
-                })
+        // 加载模块C的租户列表
+        loadRoleDialogTenants() {
+            return getTenantList({ moduleCode: 'C' }).then(res => {
+                this.roleDialogTenantList = res.data || []
+                if (this.roleDialogTenantList.length > 0) {
+                    this.roleDialogTenantId = this.roleDialogTenantList[0].tenantCode
+                } else {
+                    this.roleDialogTenantId = null
+                }
+            })
+        },
+        // 根据模块加载角色列表
+        loadRoleDialogRoles() {
+            if (this.roleDialogModuleCode === 'C') {
+                // 模块C需要先选择租户
+                if (this.roleDialogTenantId) {
+                    getRoleList({ moduleCode: 'C', tenantCode: this.roleDialogTenantId }).then(res => {
+                        this.roleDialogRoles = res.data.records || []
+                    })
+                } else {
+                    this.roleDialogRoles = []
+                }
             } else {
-                // 模块A/B直接加载角色
-                getRoleList({ moduleCode: this.currentModule }).then(res => {
-                    this.allRoles = res.data.records || []
+                // 其他模块直接加载
+                getRoleList({ moduleCode: this.roleDialogModuleCode }).then(res => {
+                    this.roleDialogRoles = res.data.records || []
                 })
-                this.tenantList = []
-                this.selectedTenantId = null
             }
         },
-        loadRolesByTenant() {
-            getRoleList({ moduleCode: 'C', tenantCode: this.selectedTenantId }).then(res => {
-                this.allRoles = res.data.records || []
-            })
+        // 绑定角色弹窗中模块切换
+        handleRoleModuleChange() {
+            if (this.roleDialogModuleCode === 'C') {
+                // 加载租户列表
+                this.loadRoleDialogTenants().then(() => {
+                    this.loadRoleDialogRoles()
+                    this.loadUserBoundRoles()
+                })
+            } else {
+                this.roleDialogTenantId = null
+                this.roleDialogTenantList = []
+                this.loadRoleDialogRoles()
+                this.loadUserBoundRoles()
+            }
+            this.selectedRoles = []
+        },
+        // 绑定角色弹窗中租户切换
+        handleRoleTenantChange() {
+            this.loadRoleDialogRoles()
+            this.loadUserBoundRoles()
+            this.selectedRoles = []
         },
         handleSearch() {
             this.pageNum = 1
             this.loadData()
         },
         handleReset() {
-            this.searchForm = { username: '', moduleCode: this.currentModule }
+            this.searchForm = { username: '' }
             this.pageNum = 1
             this.loadData()
         },
@@ -409,28 +430,37 @@ export default {
         },
         handleBindRole(row) {
             this.currentUserId = row.id
-            // 模块C确保租户列表已加载
-            this.loadRoles()
-            // 根据模块加载用户角色
-            const params = this.currentModule === 'C' ? { moduleCode: this.currentModule, tenantCode: this.selectedTenantId } : { moduleCode: this.currentModule }
-            getUserRoles(row.id, params).then(res => {
+            this.roleDialogVisible = true
+
+            // 初始化模块为A
+            this.roleDialogModuleCode = 'A'
+            this.roleDialogTenantId = null
+            this.roleDialogTenantList = []
+            this.roleDialogRoles = []
+            this.selectedRoles = []
+        },
+        // 加载用户当前已绑定的角色
+        loadUserBoundRoles() {
+            const params = {
+                moduleCode: this.roleDialogModuleCode
+            }
+            // 模块C需要传递租户
+            if (this.roleDialogModuleCode === 'C' && this.roleDialogTenantId) {
+                params.tenantCode = this.roleDialogTenantId
+            }
+            getUserRoles(this.currentUserId, params).then(res => {
                 this.selectedRoles = res.data || []
             })
-            this.roleDialogVisible = true
-        },
-        handleTenantChange() {
-            // 切换租户后重新加载角色
-            this.loadRolesByTenant()
-            this.selectedRoles = []
         },
         handleBindRoleSubmit() {
             this.roleLoading = true
             const data = {
                 roleIds: this.selectedRoles,
-                moduleCode: this.currentModule
+                moduleCode: this.roleDialogModuleCode
             }
-            if (this.currentModule === 'C') {
-                data.tenantCode = this.selectedTenantId
+            // 模块C需要传递租户
+            if (this.roleDialogModuleCode === 'C' && this.roleDialogTenantId) {
+                data.tenantCode = this.roleDialogTenantId
             }
             bindUserRoles(this.currentUserId, data).then(() => {
                 this.$message.success('绑定成功')
@@ -438,6 +468,13 @@ export default {
             }).finally(() => {
                 this.roleLoading = false
             })
+        },
+        handleRoleDialogClosed() {
+            this.roleDialogModuleCode = 'A'
+            this.roleDialogTenantId = null
+            this.roleDialogTenantList = []
+            this.roleDialogRoles = []
+            this.selectedRoles = []
         },
         handleDialogClosed() {
             this.$refs.form.resetFields()
@@ -809,6 +846,10 @@ export default {
 ::v-deep .role-checkbox.is-checked {
     border-color: #3672E0;
     background: rgba(54, 114, 224, 0.1);
+}
+
+.empty-role-tip {
+    padding: 20px 0;
 }
 
 /* 状态标签 - 科技蓝/浅灰风格 */

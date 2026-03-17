@@ -9,71 +9,42 @@
             菜单管理
           </span>
           <!-- 模块选择器 -->
-          <el-select
-            v-model="searchForm.moduleCode"
-            placeholder="请选择模块"
-            @change="handleModuleChange"
-            clearable
-            class="module-select"
-          >
-            <el-option
-              v-for="item in modules"
-              :key="item.code"
-              :label="item.label"
-              :value="item.code"
-            ></el-option>
+          <el-select v-model="searchForm.moduleCode" placeholder="请选择模块" @change="handleModuleChange" clearable
+            class="module-select">
+            <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
           </el-select>
           <!-- 租户切换器：仅模块C显示 -->
-          <el-select
-            v-if="searchForm.moduleCode === 'C'"
-            v-model="currentTenantId"
-            placeholder="请选择租户"
-            filterable
-            @change="handleTenantChange"
-            :loading="tenantLoading"
-            :disabled="tenantList.length === 0"
-            class="tenant-select"
-          >
-            <el-option
-              v-for="tenant in tenantList"
-              :key="tenant.id"
-              :label="tenant.tenantName"
-              :value="tenant.id"
-            ></el-option>
+          <el-select v-if="searchForm.moduleCode === 'C'" v-model="currentTenantId" placeholder="请选择租户" filterable
+            @change="handleTenantChange" :loading="tenantLoading" :disabled="tenantList.length === 0"
+            class="tenant-select">
+            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
+              :value="tenant.id"></el-option>
           </el-select>
         </div>
         <el-button type="primary" icon="el-icon-plus" @click="handleAdd" class="add-btn">新增菜单</el-button>
       </div>
 
       <!-- 树形表格 -->
-      <el-table
-        :data="tableData"
-        row-key="id"
-        v-loading="tableLoading"
-        class="modern-table modern-tree-table"
-        :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
-      >
+      <el-table :data="tableData" row-key="id" v-loading="tableLoading" class="modern-table modern-tree-table"
+        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }">
         <el-table-column prop="menuName" label="菜单名称" min-width="180"></el-table-column>
         <el-table-column prop="path" label="路由路径" min-width="150"></el-table-column>
         <el-table-column prop="component" label="组件路径" min-width="180"></el-table-column>
         <el-table-column prop="sort" label="排序" width="80"></el-table-column>
         <el-table-column prop="status" label="状态" width="100">
           <template slot-scope="scope">
-            <el-switch
-              v-model="scope.row.status"
-              :active-value="1"
-              :inactive-value="0"
-              active-color="#3672E0"
-              @change="handleStatusChange(scope.row)"
-            ></el-switch>
+            <el-switch v-model="scope.row.status" :active-value="1" :inactive-value="0" active-color="#3672E0"
+              @change="handleStatusChange(scope.row)"></el-switch>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="280" fixed="right">
           <template slot-scope="scope">
             <div class="table-actions">
-              <el-button size="mini" type="text" icon="el-icon-plus" @click="handleAddChild(scope.row)">添加子菜单</el-button>
+              <el-button size="mini" type="text" icon="el-icon-plus"
+                @click="handleAddChild(scope.row)">添加子菜单</el-button>
               <el-button size="mini" type="text" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
-              <el-button size="mini" type="text" icon="el-icon-delete" class="delete-btn" @click="handleDelete(scope.row)">删除</el-button>
+              <el-button size="mini" type="text" icon="el-icon-delete" class="delete-btn"
+                @click="handleDelete(scope.row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -81,25 +52,14 @@
     </div>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog
-      :title="dialogTitle"
-      :visible.sync="dialogVisible"
-      width="650px"
-      class="modern-dialog"
-      :close-on-click-modal="false"
-      @closed="handleDialogClosed"
-    >
+    <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="650px" class="modern-dialog"
+      :close-on-click-modal="false" @closed="handleDialogClosed">
       <el-form :model="form" :rules="rules" ref="form" label-width="100px" class="modern-form">
         <el-form-item label="父级菜单" prop="parentId">
-          <el-cascader
-            v-model="parentIdPath"
-            :options="menuTreeOptions"
+          <el-cascader v-model="parentIdPath" :options="menuTreeOptions"
             :props="{ expandTrigger: 'hover', label: 'menuName', value: 'id', checkStrictly: true, emitPath: false }"
-            placeholder="选择父菜单（顶级菜单请留空）"
-            clearable
-            :disabled="dialogType === 'add' && form.parentId !== 0 && form.parentId !== null"
-            style="width: 100%"
-          >
+            placeholder="选择父菜单（顶级菜单请留空）" clearable
+            :disabled="dialogType === 'add' && form.parentId !== 0 && form.parentId !== null" style="width: 100%">
           </el-cascader>
         </el-form-item>
         <el-form-item label="菜单名称" prop="menuName">
@@ -184,27 +144,27 @@ export default {
       },
       rules: {
         menuName: [{
-            required: true,
-            message: '请输入菜单名称',
-            trigger: 'blur'
+          required: true,
+          message: '请输入菜单名称',
+          trigger: 'blur'
         }, {
-            max: 50,
-            message: '菜单名称不能超过50个字符',
-            trigger: 'blur'
+          max: 50,
+          message: '菜单名称不能超过50个字符',
+          trigger: 'blur'
         }],
         path: [{
-            required: true,
-            message: '请输入路由路径',
-            trigger: 'blur'
+          required: true,
+          message: '请输入路由路径',
+          trigger: 'blur'
         }, {
-            validator: (rule, value, callback) => {
-                if (value && !/^\//.test(value)) {
-                    callback(new Error('路由路径必须以/开头'))
-                } else {
-                    callback()
-                }
-            },
-            trigger: 'blur'
+          validator: (rule, value, callback) => {
+            if (value && !/^\//.test(value)) {
+              callback(new Error('路由路径必须以/开头'))
+            } else {
+              callback()
+            }
+          },
+          trigger: 'blur'
         }],
         parentId: [
           { validator: validateParent, trigger: 'change' }
@@ -347,6 +307,7 @@ export default {
       this.loadMenuTreeOptions()
     },
     handleModuleChange() {
+      console.log(this.searchForm.moduleCode);
       this.currentTenantId = ''
       this.loadData()
       this.loadMenuTreeOptions()
@@ -379,7 +340,7 @@ export default {
       this.$refs.form.validate(valid => {
         if (valid) {
           this.submitLoading = true
-          this.form.moduleCode = this.currentModule
+          this.form.moduleCode = this.searchForm.moduleCode
           // 处理 parentId
           this.form.parentId = this.parentIdPath === null ? 0 : this.parentIdPath
 
@@ -416,7 +377,7 @@ export default {
           this.loadData()
           this.loadMenuTreeOptions()
         })
-      }).catch(() => {})
+      }).catch(() => { })
     },
     handleStatusChange(row) {
       updateMenuStatus(row.id, row.status).then(() => {
@@ -496,11 +457,11 @@ export default {
   height: 52px;
 }
 
-::v-deep .modern-tree-table .el-table__row:hover > td {
+::v-deep .modern-tree-table .el-table__row:hover>td {
   background: #F9FAFB !important;
 }
 
-::v-deep .modern-tree-table .el-table__row--striped > td {
+::v-deep .modern-tree-table .el-table__row--striped>td {
   background: #FAFBFC !important;
 }
 

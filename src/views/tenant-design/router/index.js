@@ -41,6 +41,7 @@ const SystemDatasource = () => import(/* webpackChunkName: "tenant-design" */ '@
 const SystemLog = () => import(/* webpackChunkName: "tenant-design" */ '@/views/tenant-design/pages/system/LogManage.vue')
 const SystemDict = () => import(/* webpackChunkName: "tenant-design" */ '@/views/tenant-design/pages/system/DictManage.vue')
 const SystemDatasetWhitelist = () => import(/* webpackChunkName: "tenant-design" */ '@/views/tenant-design/pages/system/DatasetWhitelist.vue')
+const SystemTenant = () => import(/* webpackChunkName: "tenant-design" */ '@/views/tenant-design/pages/system/TenantManage.vue')
 const AssetManage = () => import(/* webpackChunkName: "tenant-design" */ '@/views/tenant-design/pages/asset/AssetManage.vue')
 
 // 导出路由配置数组
@@ -281,6 +282,13 @@ export default [
                 name: 'TenantSystemDatasetWhitelist',
                 component: SystemDatasetWhitelist,
                 meta: { title: '数据集白名单管理', noCache: true }
+            },
+            // 租户管理
+            {
+                path: 'system/tenant',
+                name: 'TenantSystemTenant',
+                component: SystemTenant,
+                meta: { title: '租户管理', noCache: true }
             },
             // 数据资产管理
             {
