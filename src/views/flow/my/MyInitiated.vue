@@ -7,9 +7,20 @@
           <i class="el-icon-s-claim"></i>
           我的流转
         </span>
-        <el-select v-model="filterModuleCode" placeholder="选择模块" clearable style="width: 150px;" @change="loadMyInitiated">
-          <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName" :value="mod.moduleCode"></el-option>
-        </el-select>
+        <div class="filter-controls">
+          <el-select v-model="filterModuleCode" placeholder="选择模块" clearable style="width: 150px; margin-right: 10px;"
+            @change="handleModuleChange">
+            <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName" :value="mod.moduleCode"></el-option>
+          </el-select>
+          <el-select v-model="filterFlowId" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
+            @change="loadMyInitiated">
+            <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.id"></el-option>
+          </el-select>
+          <el-select v-model="filterTenantId" placeholder="选择租户" clearable style="width: 150px;"
+            v-if="filterModuleCode === 'C'" @change="loadMyInitiated">
+            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
+          </el-select>
+        </div>
       </div>
 
       <!-- 表格 -->
@@ -37,14 +48,28 @@
         </el-table-column>
       </el-table>
 
+      <!-- 分页 -->
+      <el-pagination
+        v-if="total > 0"
+        style="margin-top: 20px; text-align: right;"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+        :current-page="pagination.pageNum"
+        :page-sizes="[10, 20, 50, 100]"
+        :page-size="pagination.pageSize"
+        layout="total, sizes, prev, pager, next, jumper"
+        :total="total">
+      </el-pagination>
+
       <el-empty v-if="initiatedList.length === 0 && !tableLoading" description="暂无发起的流程"></el-empty>
     </div>
   </div>
 </template>
 
 <script>
-import { myInitiated, cancelFlow as apiCancelFlow } from '@/api/flow'
+import { myInitiated, cancelFlow as apiCancelFlow, listFlowDefinition } from '@/api/flow'
 import { getModuleList } from '@/api/modules'
+import { getTenantList } from '@/api/tenant'
 
 export default {
   name: 'FlowMyInitiated',
@@ -52,16 +77,69 @@ export default {
     return {
       initiatedList: [],
       tableLoading: false,
+      // 分页
+      pagination: {
+        pageNum: 1,
+        pageSize: 10
+      },
+      total: 0,
       // 模块筛选
       moduleList: [],
-      filterModuleCode: ''
+      filterModuleCode: '',
+      // 流程筛选
+      flowList: [],
+      filterFlowId: null,
+      // 租户筛选
+      tenantList: [],
+      filterTenantId: null
     }
   },
   mounted() {
     this.loadModuleList()
+    this.loadFlowList()
+    this.loadTenantList()
     this.loadMyInitiated()
   },
   methods: {
+    // 加载流程列表
+    async loadFlowList() {
+      try {
+        const res = await listFlowDefinition()
+        this.flowList = res.data || []
+      } catch (error) {
+        console.error('加载流程列表失败', error)
+        this.flowList = []
+      }
+    },
+    // 加载租户列表
+    async loadTenantList() {
+      try {
+        const res = await getTenantList()
+        this.tenantList = res.data || []
+      } catch (error) {
+        console.error('加载租户列表失败', error)
+        this.tenantList = []
+      }
+    },
+    // 模块选择变化时
+    handleModuleChange() {
+      // 重置流程和租户筛选
+      this.filterFlowId = null
+      this.filterTenantId = null
+      // 重新加载
+      this.pagination.pageNum = 1
+      this.loadMyInitiated()
+    },
+    // 分页大小变化
+    handleSizeChange(val) {
+      this.pagination.pageSize = val
+      this.loadMyInitiated()
+    },
+    // 当前页变化
+    handleCurrentChange(val) {
+      this.pagination.pageNum = val
+      this.loadMyInitiated()
+    },
     async loadModuleList() {
       try {
         const res = await getModuleList()
@@ -73,13 +151,23 @@ export default {
     async loadMyInitiated() {
       this.tableLoading = true
       try {
-        const userId = this.$store.getters.userId || 1
-        const res = await myInitiated(userId, this.filterModuleCode || null)
+        const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
+        const res = await myInitiated(
+          userId,
+          this.filterModuleCode || null,
+          this.filterTenantId || null,
+          this.filterFlowId || null,
+          this.pagination.pageNum,
+          this.pagination.pageSize
+        )
         if (res.code === 200) {
-          this.initiatedList = res.data || []
+          this.initiatedList = res.data?.records || res.data?.list || []
+          this.total = res.data?.total || 0
         }
       } catch (error) {
         this.$message.error('加载数据失败')
+        this.initiatedList = []
+        this.total = 0
       } finally {
         this.tableLoading = false
       }
@@ -98,7 +186,7 @@ export default {
         customClass: 'modern-confirm'
       }).then(async () => {
         try {
-          const userId = this.$store.getters.userId || 1
+          const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
           await apiCancelFlow(row.id, userId)
           this.$message.success('流程撤销成功')
           this.loadMyInitiated()
@@ -156,6 +244,8 @@ export default {
   margin-bottom: 20px;
   padding-bottom: 16px;
   border-bottom: 1px solid #F1F5F9;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .card-title {
@@ -169,6 +259,13 @@ export default {
 
 .card-title i {
   color: #3672E0;
+}
+
+.filter-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 /* 表格样式 */

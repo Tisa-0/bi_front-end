@@ -388,10 +388,11 @@ export function getTenantList(params) {
   })
 }
 
-export function getUserList() {
+export function getUserList(params) {
   return request({
-    url: '/user/list',
-    method: 'get'
+    url: '/user/page',
+    method: 'get',
+    params
   })
 }
 

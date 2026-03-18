@@ -71,11 +71,11 @@ export function startFlow(data, userId) {
   });
 }
 
-export function myInitiated(userId, moduleCode) {
+export function myInitiated(userId, moduleCode, tenantId, flowId, pageNum, pageSize) {
   return request({
     url: '/flow/instance/myInitiated',
     method: 'get',
-    params: { userId, moduleCode }
+    params: { userId, moduleCode, tenantId, flowId, pageNum, pageSize }
   });
 }
 
@@ -104,19 +104,19 @@ export function terminateFlow(instanceId, userId) {
 }
 
 // 流程任务相关接口
-export function myApproval(userId, taskStatus, moduleCode) {
+export function myApproval(userId, taskStatus, moduleCode, tenantId, flowId, pageNum, pageSize) {
   return request({
     url: '/flow/task/myApproval',
     method: 'get',
-    params: { userId, taskStatus, moduleCode }
+    params: { userId, taskStatus, moduleCode, tenantId, flowId, pageNum, pageSize }
   });
 }
 
-export function getPendingList(userId, moduleCode) {
+export function getPendingList(userId, moduleCode, tenantId, flowId, pageNum, pageSize) {
   return request({
     url: '/flow/task/pending',
     method: 'get',
-    params: { userId, moduleCode }
+    params: { userId, moduleCode, tenantId, flowId, pageNum, pageSize }
   });
 }
 

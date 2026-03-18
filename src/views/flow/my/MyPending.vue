@@ -4,9 +4,17 @@
       <h3>待办任务</h3>
       <div>
         <el-select v-model="filterModuleCode" placeholder="选择模块" clearable style="width: 150px; margin-right: 10px;"
-          @change="loadPendingList">
+          @change="handleModuleChange">
           <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
             :value="mod.moduleCode"></el-option>
+        </el-select>
+        <el-select v-model="filterFlowId" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
+          @change="loadPendingList">
+          <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.id"></el-option>
+        </el-select>
+        <el-select v-model="filterTenantId" placeholder="选择租户" clearable style="width: 150px; margin-right: 10px;"
+          v-if="filterModuleCode === 'C'" @change="loadPendingList">
+          <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
         </el-select>
         <el-button type="primary" icon="el-icon-plus" @click="openStartFlowDialog">发起流程</el-button>
       </div>
@@ -27,7 +35,20 @@
       </el-table-column>
     </el-table>
 
-    <el-empty v-if="pendingList.length === 0" description="暂无待办任务"></el-empty>
+    <!-- 分页 -->
+    <el-pagination
+      v-if="total > 0"
+      style="margin-top: 20px; text-align: right;"
+      @size-change="handleSizeChange"
+      @current-change="handleCurrentChange"
+      :current-page="pagination.pageNum"
+      :page-sizes="[10, 20, 50, 100]"
+      :page-size="pagination.pageSize"
+      layout="total, sizes, prev, pager, next, jumper"
+      :total="total">
+    </el-pagination>
+
+    <el-empty v-if="pendingList.length === 0 && !tableLoading" description="暂无待办任务"></el-empty>
 
     <!-- 发起流程弹窗 -->
     <el-dialog title="发起流程" :visible.sync="startFlowDialogVisible" width="500px" @close="resetStartFlowForm">
@@ -67,11 +88,26 @@
             <div slot="tip" class="el-upload__tip">支持 Excel、PDF、WPS 格式，单个文件大小不超过10MB</div>
           </el-upload>
         </el-form-item>
+
+        <!-- 动态用户处理人配置 -->
+        <template v-if="dynamicHandlers.length > 0">
+          <el-divider content-position="left">动态处理人配置</el-divider>
+          <el-alert title="以下节点需要指定处理人，请为每个节点选择审批人"
+            type="warning" :closable="false" show-icon style="margin-bottom: 15px;">
+          </el-alert>
+          <el-form-item v-for="handler in dynamicHandlers" :key="handler.nodeId" :label="handler.nodeName">
+            <el-select v-model="handler.handlerId" placeholder="请选择处理人" style="width: 100%;"
+              @change="(val) => handleDynamicHandlerChange(handler, val)">
+              <el-option v-for="user in currentUserList" :key="user.id" :label="user.username"
+                :value="user.id.toString()"></el-option>
+            </el-select>
+          </el-form-item>
+        </template>
       </el-form>
 
       <div slot="footer" class="dialog-footer">
         <el-button @click="startFlowDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitStartFlow" :disabled="!canSubmit && !needFillParams">确定发起</el-button>
+        <el-button type="primary" @click="submitStartFlow" :disabled="!canSubmit && !needFillParams && !hasDynamicHandlers">确定发起</el-button>
       </div>
     </el-dialog>
 
@@ -121,19 +157,32 @@
 import { getPendingList, startFlow, listFlowDefinition, getFlowDefinitionDetail, uploadFile, getFlowTemplateParams } from '@/api/flow'
 import { getTenantList } from '@/api/tenant'
 import { getModuleList } from '@/api/modules'
+import { getUserList } from '@/api/modules'
 
 export default {
   name: 'MyPending',
   data() {
     return {
       pendingList: [],
+      tableLoading: false,
+      // 分页
+      pagination: {
+        pageNum: 1,
+        pageSize: 10
+      },
+      total: 0,
       // 模块筛选
       moduleList: [],
       filterModuleCode: '',
+      // 流程筛选
+      flowList: [],
+      filterFlowId: null,
+      // 租户筛选
+      tenantList: [],
+      filterTenantId: null,
       // 发起流程相关
       startFlowDialogVisible: false,
       startableFlows: [],
-      tenantList: [],
       startFlowForm: {
         flowId: null,
         instanceName: '',
@@ -143,11 +192,16 @@ export default {
         attachmentUrl: '',
         attachmentName: ''
       },
+      // 动态用户处理人列表
+      dynamicHandlers: [],
       attachmentList: [], // 凭证文件列表
       // 流程参数相关
       flowParams: [], // 当前流程的参数配置
       flowParamValues: {}, // 用户填写的参数值
-      paramDialogVisible: false // 参数填写弹窗
+      paramDialogVisible: false, // 参数填写弹窗
+      // 流程节点信息（用于动态用户处理）
+      flowNodes: [], // 流程中的所有节点
+      currentUserList: [] // 当前系统用户列表（用于选择动态处理人）
     }
   },
   computed: {
@@ -164,7 +218,18 @@ export default {
       if (this.startFlowForm.needAttachment && !this.startFlowForm.attachmentUrl) {
         return false
       }
+      // 验证动态用户处理人是否都已选择
+      if (this.dynamicHandlers.length > 0) {
+        const unselectedHandlers = this.dynamicHandlers.filter(h => !h.handlerId)
+        if (unselectedHandlers.length > 0) {
+          return false
+        }
+      }
       return true
+    },
+    // 是否存在需要填写处理人的动态用户节点
+    hasDynamicHandlers() {
+      return this.dynamicHandlers.length > 0
     },
     // 是否需要填写参数（有参数配置时需要打开参数弹窗）
     needFillParams() {
@@ -173,9 +238,39 @@ export default {
   },
   mounted() {
     this.loadModuleList()
+    this.loadFlowList()
+    this.loadTenantList()
     this.loadPendingList()
   },
   methods: {
+    // 加载流程列表（用于筛选）
+    async loadFlowList() {
+      try {
+        const res = await listFlowDefinition()
+        this.flowList = res.data || []
+      } catch (error) {
+        console.error('加载流程列表失败', error)
+        this.flowList = []
+      }
+    },
+    // 模块选择变化时
+    handleModuleChange() {
+      // 重置流程和租户筛选
+      this.filterFlowId = null
+      this.filterTenantId = null
+      // 重新加载待办列表
+      this.loadPendingList()
+    },
+    // 分页大小变化
+    handleSizeChange(val) {
+      this.pagination.pageSize = val
+      this.loadPendingList()
+    },
+    // 当前页变化
+    handleCurrentChange(val) {
+      this.pagination.pageNum = val
+      this.loadPendingList()
+    },
     async loadModuleList() {
       try {
         const res = await getModuleList()
@@ -184,22 +279,60 @@ export default {
         console.error('加载模块列表失败', error)
       }
     },
-    async loadPendingList() {
+    async loadTenantList() {
       try {
-        const userId = this.$store.getters.userId || 1
-        const res = await getPendingList(userId, this.filterModuleCode || null)
-        this.pendingList = res.data || []
+        const res = await getTenantList()
+        this.tenantList = res.data || []
+      } catch (error) {
+        console.error('加载租户列表失败', error)
+        this.tenantList = []
+      }
+    },
+    async loadPendingList() {
+      this.tableLoading = true
+      try {
+        const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
+        const res = await getPendingList(
+          userId,
+          this.filterModuleCode || null,
+          this.filterTenantId || null,
+          this.filterFlowId || null,
+          this.pagination.pageNum,
+          this.pagination.pageSize
+        )
+        if (res.code === 200) {
+          this.pendingList = res.data?.records || res.data?.list || []
+          this.total = res.data?.total || 0
+        }
       } catch (error) {
         console.error('加载待办任务失败', error)
         this.pendingList = []
+        this.total = 0
+      } finally {
+        this.tableLoading = false
       }
     },
     // 打开发起流程弹窗
     async openStartFlowDialog() {
-      this.startFlowDialogVisible = true
-      // 重置参数
+      // 先重置表单，确保是响应式的
+      this.startFlowForm = {
+        flowId: null,
+        instanceName: '',
+        tenantId: null,
+        needTenant: false,
+        needAttachment: false,
+        attachmentUrl: '',
+        attachmentName: ''
+      }
+      this.attachmentList = []
       this.flowParams = []
       this.flowParamValues = {}
+      this.dynamicHandlers = []
+      this.flowNodes = []
+
+      // 然后再打开弹窗并加载数据
+      this.startFlowDialogVisible = true
+
       await this.loadStartableFlows()
       await this.loadTenantList()
     },
@@ -267,9 +400,62 @@ export default {
       }
       // 加载该流程的参数配置
       await this.loadFlowParams(flowId)
+      // 加载流程节点信息并检测动态用户节点
+      await this.loadFlowNodes(flowId)
+    },
+    // 加载流程节点信息
+    async loadFlowNodes(flowId) {
+      try {
+        const res = await getFlowDefinitionDetail(flowId)
+        const flow = res.data || res
+        this.flowNodes = []
+        this.dynamicHandlers = []
+
+        if (flow.flowJson) {
+          const flowData = typeof flow.flowJson === 'string' ? JSON.parse(flow.flowJson) : flow.flowJson
+          if (flowData.nodes && flowData.nodes.length > 0) {
+            // 找出处理人类型为 dynamic 的节点
+            const dynamicNodes = flowData.nodes.filter(node =>
+              (node.type === 'approve' || node.type === 'notify') &&
+              node.handlerType === 'dynamic'
+            )
+            console.log('Dynamic nodes found:', dynamicNodes)
+            // 加载用户列表（用于选择动态处理人）
+            const userRes = await getUserList({ pageNum: 1, pageSize: 1000 })
+            console.log('User list response:', userRes)
+            // 处理分页数据，获取用户数组
+            this.currentUserList = userRes.data?.records || userRes.data || []
+            console.log('Current user list:', this.currentUserList)
+
+            // 初始化动态处理人列表
+            this.dynamicHandlers = dynamicNodes.map(node => ({
+              nodeId: node.id,
+              nodeName: node.name,
+              nodeKey: node.nodeKey,
+              nodeType: node.type,
+              handlerId: null,
+              handlerName: ''
+            }))
+            console.log('Dynamic handlers initialized:', this.dynamicHandlers)
+          }
+        }
+      } catch (error) {
+        console.error('加载流程节点信息失败', error)
+        this.flowNodes = []
+        this.dynamicHandlers = []
+      }
     },
     // 提交发起流程
     async submitStartFlow() {
+      // 检查动态用户处理人是否都已填写
+      if (this.dynamicHandlers.length > 0) {
+        const unselectedHandlers = this.dynamicHandlers.filter(h => !h.handlerId)
+        if (unselectedHandlers.length > 0) {
+          this.$message.warning('请为所有动态处理人节点选择审批人')
+          return
+        }
+      }
+
       if (!this.canSubmit) {
         // 如果基本校验不通过但有参数，说明需要填写参数
         if (this.flowParams.length > 0) {
@@ -301,6 +487,8 @@ export default {
       this.attachmentList = []
       this.flowParams = []
       this.flowParamValues = {}
+      this.dynamicHandlers = []
+      this.flowNodes = []
     },
     // 处理凭证文件变化
     handleAttachmentChange(file, fileList) {
@@ -321,6 +509,13 @@ export default {
       } else {
         this.startFlowForm.attachmentUrl = ''
         this.startFlowForm.attachmentName = ''
+      }
+    },
+    // 处理动态用户选择变化
+    handleDynamicHandlerChange(handler, value) {
+      const selectedUser = this.currentUserList.find(u => u.id.toString() === value)
+      if (selectedUser) {
+        handler.handlerName = selectedUser.username
       }
     },
     // 加载流程参数配置
@@ -399,14 +594,21 @@ export default {
         const paramValues = { ...this.flowParamValues }
         // TODO: 如果有文件类型的参数，需要先上传文件
 
-        const userId = this.$store.getters.userId || 1
+        const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
+        // 处理动态用户处理人数据
+        const dynamicHandlerData = this.dynamicHandlers.map(h => ({
+          nodeKey: h.nodeKey,
+          handlerId: h.handlerId ? parseInt(h.handlerId) : null,
+          handlerName: h.handlerName
+        }))
         await startFlow({
           flowId: this.startFlowForm.flowId,
           instanceName: this.startFlowForm.instanceName,
           tenantId: this.startFlowForm.needTenant ? this.startFlowForm.tenantId : null,
           attachmentUrl: attachmentUrl,
           attachmentName: attachmentName,
-          params: paramValues
+          params: paramValues,
+          dynamicHandlers: dynamicHandlerData
         }, userId)
 
         this.$message.success('流程发起成功')
@@ -451,6 +653,8 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .page-header h3 {

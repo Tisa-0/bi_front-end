@@ -76,14 +76,21 @@
               <el-tag>{{ getNodeTypeName(nodeForm.type) }}</el-tag>
             </el-form-item>
 
-            <!-- 审批/通知节点：处理人配置 -->
+              <!-- 审批/通知节点：处理人配置 -->
             <template v-if="nodeForm.type === 'approve' || nodeForm.type === 'notify'">
               <el-form-item label="处理人类型">
                 <el-radio-group v-model="nodeForm.handlerType" size="small">
                   <el-radio label="role">按角色</el-radio>
                   <el-radio label="user">按用户</el-radio>
+                  <el-radio label="dynamic">动态用户</el-radio>
                 </el-radio-group>
               </el-form-item>
+
+              <!-- 动态用户说明 -->
+              <el-alert v-if="nodeForm.handlerType === 'dynamic'"
+                title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定"
+                type="info" :closable="false" show-icon style="margin-bottom: 15px;">
+              </el-alert>
 
               <!-- 按角色时：选择模块 -->
               <el-form-item label="模块" v-if="nodeForm.handlerType === 'role'">
@@ -375,9 +382,9 @@ export default {
         await this.loadRoleList()
 
         // 获取用户列表（全量）
-        const userRes = await getUserList()
-        // /user/list 返回 { data: [...] }
-        this.userList = userRes.data || []
+        const userRes = await getUserList({ pageNum: 1, pageSize: 1000 })
+        // 处理分页数据，获取用户数组
+        this.userList = userRes.data?.records || userRes.data || []
       } catch (error) {
         console.error('初始化数据失败', error)
       }
@@ -1008,7 +1015,7 @@ export default {
           this.$message.success('流程更新成功')
         } else {
           // 新建模式
-          const userId = this.$store.getters.userId || 1
+          const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
           const res = await saveFlowDefinition(flowData, userId)
           // 获取保存后的流程ID
           savedFlowId = res.data || res.id

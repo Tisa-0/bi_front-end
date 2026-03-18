@@ -171,6 +171,7 @@
       width="900px"
       class="modern-dialog"
       :close-on-click-modal="false"
+      @close="handleUserDialogClose"
     >
       <div class="role-user-container">
         <!-- 左侧：可选用户 -->
@@ -342,6 +343,9 @@ export default {
       userDialogVisible: false,
       userLoading: false,
       optionalUserList: [],
+      // 用于成员维护的局部模块和租户（避免触发 watch）
+      _currentModuleForUser: null,
+      _currentTenantIdForUser: null,
       selectedUserList: [],
       selectedOptionalUsers: [],
       selectedSelectedUsers: [],
@@ -582,26 +586,44 @@ export default {
     // ============ 角色成员维护方法 ============
     handleBindUser(row) {
       this.currentRoleId = row.id
-      // 使用搜索表单中的模块编码，确保显示对应模块的成员
-      this.currentModule = this.searchForm.moduleCode || this.$store.getters.currentModule
+      // 使用局部变量存储模块编码，避免触发 watch
+      const moduleCode = this.searchForm.moduleCode || this.$store.getters.currentModule
       // 模块C使用当前选择的租户ID
-      this.currentTenantId = this.searchForm.moduleCode === 'C' ? this.selectedTenantId : null
-      this.loadRoleUsers()
-      this.loadOptionalUsers()
+      const tenantId = this.searchForm.moduleCode === 'C' ? this.selectedTenantId : null
+      // 直接调用 API，使用局部变量
+      getRoleUserList(row.id, moduleCode, tenantId).then(res => {
+        this.selectedUserList = res.data || []
+      })
+      getOptionalUsers(row.id, {
+        keyword: this.optionalSearchForm.keyword,
+        status: this.optionalSearchForm.status,
+        pageNum: this.optionalPagination.pageNum,
+        pageSize: this.optionalPagination.pageSize
+      }, tenantId).then(res => {
+        this.optionalUserList = res.data || []
+        this.optionalPagination.total = res.data?.length || 0
+      })
+      // 保存当前选择的模块和租户，用于后续操作
+      this._currentModuleForUser = moduleCode
+      this._currentTenantIdForUser = tenantId
       this.userDialogVisible = true
     },
     loadRoleUsers() {
-      getRoleUserList(this.currentRoleId, this.currentModule, this.currentTenantId).then(res => {
+      const moduleCode = this._currentModuleForUser || this.currentModule
+      const tenantId = this._currentTenantIdForUser
+      getRoleUserList(this.currentRoleId, moduleCode, tenantId).then(res => {
         this.selectedUserList = res.data || []
       })
     },
     loadOptionalUsers() {
+      const moduleCode = this._currentModuleForUser || this.currentModule
+      const tenantId = this._currentTenantIdForUser
       getOptionalUsers(this.currentRoleId, {
         keyword: this.optionalSearchForm.keyword,
         status: this.optionalSearchForm.status,
         pageNum: this.optionalPagination.pageNum,
         pageSize: this.optionalPagination.pageSize
-      }, this.currentTenantId).then(res => {
+      }, tenantId).then(res => {
         this.optionalUserList = res.data || []
         this.optionalPagination.total = res.data?.length || 0
       })
@@ -623,11 +645,13 @@ export default {
     handleBatchBindUsers() {
       if (this.selectedOptionalUsers.length === 0) return
       const userIds = this.selectedOptionalUsers.map(u => u.id)
+      const moduleCode = this._currentModuleForUser || this.currentModule
+      const tenantId = this._currentTenantIdForUser
       bindRoleUsersBatch({
         roleId: this.currentRoleId,
         userIds: userIds,
-        moduleCode: this.currentModule
-      }, this.currentTenantId).then(res => {
+        moduleCode: moduleCode
+      }, tenantId).then(res => {
         this.$message.success(res.data.message)
         this.selectedOptionalUsers = []
         this.loadRoleUsers()
@@ -635,6 +659,8 @@ export default {
       })
     },
     handleUnbindSingleUser(row) {
+      const moduleCode = this._currentModuleForUser || this.currentModule
+      const tenantId = this._currentTenantIdForUser
       this.$confirm('确定移除该成员吗？', '提示', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
@@ -644,8 +670,8 @@ export default {
         unbindRoleUsers({
           roleId: this.currentRoleId,
           userIds: [row.id],
-          moduleCode: this.currentModule
-        }, this.currentTenantId).then(res => {
+          moduleCode: moduleCode
+        }, tenantId).then(res => {
           this.$message.success(res.data.message)
           this.loadRoleUsers()
           this.loadOptionalUsers()
@@ -654,6 +680,8 @@ export default {
     },
     handleBatchUnbindUsers() {
       if (this.selectedSelectedUsers.length === 0) return
+      const moduleCode = this._currentModuleForUser || this.currentModule
+      const tenantId = this._currentTenantIdForUser
       this.$confirm(`确定移除选中的 ${this.selectedSelectedUsers.length} 个成员吗？`, '提示', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
@@ -663,8 +691,9 @@ export default {
         const userIds = this.selectedSelectedUsers.map(u => u.id)
         unbindRoleUsers({
           roleId: this.currentRoleId,
-          userIds: userIds
-        }).then(res => {
+          userIds: userIds,
+          moduleCode: moduleCode
+        }, tenantId).then(res => {
           this.$message.success(res.data.message)
           this.selectedSelectedUsers = []
           this.loadRoleUsers()
@@ -673,13 +702,15 @@ export default {
       }).catch(() => {})
     },
     handleClearAllUsers() {
+      const moduleCode = this._currentModuleForUser || this.currentModule
+      const tenantId = this._currentTenantIdForUser
       this.$confirm('清空后该角色将无任何成员，是否继续？', '警告', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
         type: 'warning',
         customClass: 'modern-confirm'
       }).then(() => {
-        clearRoleUsers(this.currentRoleId).then(() => {
+        clearRoleUsers(this.currentRoleId, moduleCode, tenantId).then(() => {
           this.$message.success('已清空所有成员')
           this.loadRoleUsers()
           this.loadOptionalUsers()
@@ -688,6 +719,15 @@ export default {
     },
     handleDialogClosed() {
       this.$refs.form.resetFields()
+    },
+    handleUserDialogClose() {
+      // 关闭成员维护对话框时，清除局部变量
+      this._currentModuleForUser = null
+      this._currentTenantIdForUser = null
+      this.selectedUserList = []
+      this.optionalUserList = []
+      this.selectedOptionalUsers = []
+      this.selectedSelectedUsers = []
     },
     buildTree(data) {
       const map = {}

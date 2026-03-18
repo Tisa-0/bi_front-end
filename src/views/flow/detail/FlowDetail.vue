@@ -170,7 +170,7 @@ export default {
         if (res.code === 200) {
           this.detail = res.data
           // 判断是否是发起人
-          const currentUserId = this.$store.getters.userId || 1
+          const currentUserId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
           this.isApplicant = currentUserId === this.detail.applicantId
           // 简单判断是否为管理员（实际应根据角色判断）
           this.isAdmin = true // 可根据实际需求修改
@@ -185,7 +185,7 @@ export default {
         type: 'warning'
       }).then(async () => {
         try {
-          const userId = this.$store.getters.userId || 1
+          const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
           await apiCancelFlow(this.instanceId, userId)
           this.$message.success('流程撤销成功')
           this.$router.push('/flow/instance/myInitiated')
@@ -202,7 +202,7 @@ export default {
         type: 'warning'
       }).then(async () => {
         try {
-          const userId = this.$store.getters.userId || 1
+          const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
           await apiTerminateFlow(this.instanceId, userId)
           this.$message.success('流程终止成功')
           this.loadFlowDetail()
