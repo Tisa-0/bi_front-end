@@ -152,3 +152,140 @@ export function deleteFlowTemplateParam(id) {
     method: 'delete'
   });
 }
+
+// ==================== 【新增】业务执行模块回调接口 ====================
+
+/**
+ * 外部模块回调完成接口（通用）
+ * @param {string} callbackToken - 回调令牌（必填）
+ * @param {boolean} success - 是否成功（必填）
+ * @param {string} message - 回调消息（可选）
+ * @param {string} extraData - 额外数据，JSON格式字符串（可选）
+ */
+export function moduleCallbackComplete(callbackToken, success, message, extraData) {
+  return request({
+    url: '/flow/callback/complete',
+    method: 'post',
+    params: {
+      callbackToken,
+      success,
+      message: message || '',
+      extraData: extraData || ''
+    }
+  });
+}
+
+/**
+ * 外部模块回调成功（便捷方法）
+ * @param {string} callbackToken - 回调令牌
+ * @param {string} message - 成功消息
+ * @param {string} extraData - 额外数据
+ */
+export function moduleCallbackSuccess(callbackToken, message, extraData) {
+  return request({
+    url: '/flow/callback/success',
+    method: 'post',
+    params: {
+      callbackToken,
+      message: message || '',
+      extraData: extraData || ''
+    }
+  });
+}
+
+/**
+ * 外部模块回调失败（便捷方法）
+ * @param {string} callbackToken - 回调令牌
+ * @param {string} message - 失败原因
+ * @param {string} extraData - 额外数据
+ */
+export function moduleCallbackFailed(callbackToken, message, extraData) {
+  return request({
+    url: '/flow/callback/failed',
+    method: 'post',
+    params: {
+      callbackToken,
+      message: message || '',
+      extraData: extraData || ''
+    }
+  });
+}
+
+/**
+ * 重置任务状态（允许重新审批）
+ * @param {number} taskId - 任务ID
+ * @param {number} userId - 操作人ID（必须是原审批人）
+ * @param {string} reason - 重置原因
+ */
+export function resetTaskStatus(taskId, userId, reason) {
+  return request({
+    url: '/flow/callback/reset',
+    method: 'post',
+    params: {
+      taskId,
+      userId,
+      reason: reason || ''
+    }
+  });
+}
+
+/**
+ * 获取任务状态说明文本
+ * @param {number} status - 状态码 (0=待处理, 1=已通过, 2=已驳回, 3=业务执行中, 4=逻辑处理失败)
+ */
+export function getTaskStatusText(status) {
+  return request({
+    url: '/flow/callback/status/text',
+    method: 'get',
+    params: { status }
+  });
+}
+
+/**
+ * 模拟外部模块回调（测试用）
+ * 【重要】生产环境请使用真实的回调令牌
+ * @param {string} callbackToken - 回调令牌
+ * @param {boolean} success - 是否成功
+ * @param {string} message - 消息
+ */
+export function simulateCallback(callbackToken, success, message) {
+  return request({
+    url: '/flow/callback/simulate',
+    method: 'post',
+    params: {
+      callbackToken,
+      success,
+      message: message || ''
+    }
+  });
+}
+
+/**
+ * 【新增】更新外部模块执行日志
+ * @param {string} callbackToken - 回调令牌
+ * @param {string} logContent - 日志内容（将追加到现有日志后面）
+ */
+export function updateExecuteLog(callbackToken, logContent) {
+  return request({
+    url: '/flow/callback/log',
+    method: 'post',
+    params: {
+      callbackToken,
+      logContent
+    }
+  });
+}
+
+/**
+ * 【新增】主动触发流程节点通知
+ * @param {number} instanceId - 流程实例ID
+ * @param {number} userId - 操作人ID
+ * @returns {Promise} 通知结果描述
+ */
+export function triggerNotify(instanceId, userId) {
+  return request({
+    url: '/flow/instance/notify',
+    method: 'post',
+    params: { instanceId, userId }
+  });
+}

@@ -56,57 +56,88 @@
         <span>流程节点执行记录</span>
       </div>
 
-      <!-- 节点可视化展示 -->
+      <!-- 节点可视化展示：按层级分组渲染 -->
+      <!-- 同一层级的节点渲染在同一列，层级之间用箭头连接 -->
       <div class="node-visual-container">
-        <div class="node-item" :class="getNodeClass(node)" v-for="(node, index) in detail.nodeList" :key="node.nodeKey">
-          <!-- 节点图标 -->
-          <div class="node-icon">
-            <i class="el-icon-s-data" v-if="node.nodeType === '审批节点'"></i>
-            <i class="el-icon-bell" v-if="node.nodeType === '通知节点'"></i>
-            <i class="el-icon-circle-check" v-if="node.nodeType === '开始节点'"></i>
-            <i class="el-icon-circle-close" v-if="node.nodeType === '结束节点'"></i>
-            <i class="el-icon-document" v-if="node.nodeType === '文本节点'"></i>
-          </div>
+        <div v-if="groupedNodes.length === 0" class="no-nodes">
+          <span>暂无节点记录</span>
+        </div>
 
-          <!-- 节点信息 -->
-          <div class="node-info">
-            <div class="node-name">{{ node.nodeName }}</div>
-            <div class="node-handler" v-if="node.handlerNames">
-              <span class="label">处理人：</span>
-              <span>{{ node.handlerNames }}</span>
-            </div>
-            <div class="node-action" v-if="node.action">
-              <span class="label">操作：</span>
-              <span>{{ node.action }}</span>
-            </div>
-            <div class="node-comment" v-if="node.comment">
-              <span class="label">意见/内容：</span>
-              <span>{{ node.comment }}</span>
-            </div>
-            <!-- 自定义字段展示 -->
-            <div class="node-custom-fields" v-if="getParsedCustomFields(node).length > 0">
-              <div v-for="field in getParsedCustomFields(node)" :key="field.fieldName" class="custom-field-item">
-                <span class="label">{{ field.fieldLabel || field.fieldName }}：</span>
-                <span v-if="isUrl(getCustomFieldValue(node, field.fieldName))" class="value url-value"
-                  @click="openUrl(getCustomFieldValue(node, field.fieldName))">
-                  {{ getCustomFieldValue(node, field.fieldName) }}
-                </span>
-                <span v-else class="value">{{ getCustomFieldValue(node, field.fieldName) }}</span>
+        <div v-for="(levelGroup, levelIndex) in groupedNodes" :key="levelGroup.level" class="level-row">
+          <!-- 同一层级的节点（并排显示） -->
+          <div class="level-nodes">
+            <div
+              class="node-item"
+              :class="getNodeClass(node)"
+              v-for="node in levelGroup.nodes"
+              :key="node.nodeKey"
+            >
+              <!-- 节点图标 -->
+              <div class="node-icon">
+                <i class="el-icon-s-data" v-if="node.nodeType === '审批节点'"></i>
+                <i class="el-icon-circle-check" v-if="node.nodeType === '开始节点'"></i>
+                <i class="el-icon-circle-close" v-if="node.nodeType === '结束节点'"></i>
+                <i class="el-icon-document" v-if="node.nodeType === '文本节点'"></i>
+                <i class="el-icon-bell" v-if="node.nodeType === '通知节点'"></i>
+              </div>
+
+              <!-- 节点信息 -->
+              <div class="node-info">
+                <div class="node-name">{{ node.nodeName }}</div>
+                <div class="node-handler" v-if="node.handlerNames">
+                  <span class="label">处理人：</span>
+                  <span>{{ node.handlerNames }}</span>
+                </div>
+                <div class="node-action" v-if="node.action">
+                  <span class="label">操作：</span>
+                  <span>{{ node.action }}</span>
+                </div>
+                <div class="node-comment" v-if="node.comment">
+                  <span class="label">意见/内容：</span>
+                  <span>{{ node.comment }}</span>
+                </div>
+                <!-- 自定义字段展示 -->
+                <div class="node-custom-fields" v-if="getParsedCustomFields(node).length > 0">
+                  <div v-for="field in getParsedCustomFields(node)" :key="field.fieldName" class="custom-field-item">
+                    <span class="label">{{ field.fieldLabel || field.fieldName }}：</span>
+                    <span v-if="isUrl(getCustomFieldValue(node, field.fieldName))" class="value url-value"
+                      @click="openUrl(getCustomFieldValue(node, field.fieldName))">
+                      {{ getCustomFieldValue(node, field.fieldName) }}
+                    </span>
+                    <span v-else class="value">{{ getCustomFieldValue(node, field.fieldName) }}</span>
+                  </div>
+                </div>
+                <div class="node-time" v-if="node.executeTime">
+                  <span class="label">执行时间：</span>
+                  <span>{{ formatDate(node.executeTime) }}</span>
+                </div>
+                <div class="node-status">
+                  <span class="label">状态：</span>
+                  <el-tag :type="getNodeStatusTagType(node.status)" size="small">{{ node.status }}</el-tag>
+                </div>
+                <!-- 【新增】显示外部模块执行日志 -->
+                <div class="node-execute-log" v-if="node.executeLog">
+                  <span class="label">执行日志：</span>
+                  <el-tooltip effect="dark" placement="top" :open-delay="300">
+                    <div slot="content" class="log-tooltip-content">
+                      <div v-for="(log, index) in parseExecuteLog(node.executeLog)" :key="index" class="log-item">
+                        <span class="log-time">[{{ log.time }}]</span>
+                        <span class="log-text">{{ log.content }}</span>
+                      </div>
+                    </div>
+                    <el-button type="text" size="mini" class="log-btn">
+                      <i class="el-icon-document"></i> 查看日志 ({{ getLogCount(node.executeLog) }}条)
+                    </el-button>
+                  </el-tooltip>
+                </div>
               </div>
             </div>
-            <div class="node-time" v-if="node.executeTime">
-              <span class="label">执行时间：</span>
-              <span>{{ formatDate(node.executeTime) }}</span>
-            </div>
-            <div class="node-status">
-              <span class="label">状态：</span>
-              <el-tag :type="getNodeStatusTagType(node.status)" size="small">{{ node.status }}</el-tag>
-            </div>
           </div>
 
-          <!-- 连线 -->
-          <div class="node-line" v-if="index < detail.nodeList.length - 1">
-            <i class="el-icon-arrow-right"></i>
+          <!-- 层级之间的箭头连接线 -->
+          <div class="level-connector" v-if="levelIndex < groupedNodes.length - 1">
+            <div class="connector-line"></div>
+            <i class="el-icon-arrow-down connector-arrow"></i>
           </div>
         </div>
       </div>
@@ -140,6 +171,21 @@ import { getFlowDetail, cancelFlow as apiCancelFlow, terminateFlow as apiTermina
 
 export default {
   name: 'FlowDetail',
+  computed: {
+    // 按层级分组节点：level 相同的节点分到同一组
+    groupedNodes() {
+      const map = new Map()
+      for (const node of (this.detail.nodeList || [])) {
+        const level = node.level ?? 0
+        if (!map.has(level)) {
+          map.set(level, { level, nodes: [] })
+        }
+        map.get(level).nodes.push(node)
+      }
+      // 按 level 从小到大排序
+      return Array.from(map.values()).sort((a, b) => a.level - b.level)
+    }
+  },
   data() {
     return {
       detail: {
@@ -316,6 +362,28 @@ export default {
         complete: '完成'
       }
       return typeMap[type] || type
+    },
+
+    // 【新增】解析执行日志为数组
+    parseExecuteLog(logJson) {
+      if (!logJson) return []
+      try {
+        const logs = typeof logJson === 'string' ? JSON.parse(logJson) : logJson
+        return Array.isArray(logs) ? logs : []
+      } catch (e) {
+        return []
+      }
+    },
+
+    // 【新增】获取执行日志条数
+    getLogCount(logJson) {
+      if (!logJson) return 0
+      try {
+        const logs = typeof logJson === 'string' ? JSON.parse(logJson) : logJson
+        return Array.isArray(logs) ? logs.length : 0
+      } catch (e) {
+        return 0
+      }
     }
   }
 }
@@ -340,21 +408,44 @@ export default {
   margin-top: 20px;
 }
 
+/* ==================== 节点可视化（层级分组） ==================== */
 .node-visual-container {
-  display: flex;
-  align-items: flex-start;
   padding: 20px;
   overflow-x: auto;
-  flex-wrap: wrap;
 }
 
+/* 无节点时 */
+.no-nodes {
+  text-align: center;
+  color: #999;
+  padding: 30px;
+}
+
+/* 每一层级（一个步骤） */
+.level-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 同一层级的节点（并排显示） */
+.level-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+/* 单个节点 */
 .node-item {
   display: flex;
   align-items: flex-start;
   min-width: 280px;
-  margin-bottom: 20px;
+  max-width: 320px;
+  position: relative;
 }
 
+/* 节点图标 */
 .node-icon {
   width: 50px;
   height: 50px;
@@ -369,11 +460,13 @@ export default {
   flex-shrink: 0;
 }
 
+/* 节点信息卡片 */
 .node-info {
-  min-width: 200px;
+  flex: 1;
+  min-width: 220px;
   padding: 10px 15px;
   background: #f5f7fa;
-  border: 1px solid #ddd;
+  border: 1px solid #e4e7ed;
   border-radius: 6px;
   margin-left: 10px;
 }
@@ -403,18 +496,15 @@ export default {
   margin-top: 5px;
 }
 
-.node-line {
-  display: flex;
-  align-items: center;
-  margin: 0 15px;
-  color: #999;
-  font-size: 20px;
-}
-
 /* 节点状态样式 */
 .node-pending .node-icon {
   border-color: #e6a23c;
   color: #e6a23c;
+}
+
+.node-pending .node-info {
+  border-color: #f5d5a0;
+  background: #fffdf5;
 }
 
 .node-completed .node-icon {
@@ -422,15 +512,44 @@ export default {
   color: #67c23a;
 }
 
+.node-completed .node-info {
+  border-color: #b3e09a;
+  background: #f5fdf5;
+}
+
 .node-unexecuted .node-icon {
   border-color: #909399;
   color: #909399;
 }
 
-.log-list-card {
-  margin-top: 20px;
+.node-unexecuted .node-info {
+  border-color: #d3d3d3;
+  background: #f8f8f8;
 }
 
+/* 层级之间的连接线 */
+.level-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 10px 0;
+  height: 40px;
+}
+
+.connector-line {
+  width: 2px;
+  flex: 1;
+  background: #c0c4cc;
+  min-height: 20px;
+}
+
+.connector-arrow {
+  color: #c0c4cc;
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* 旧样式兼容（废弃） */
 .node-custom-fields {
   margin-top: 8px;
   padding-top: 8px;
@@ -457,5 +576,43 @@ export default {
 
 .custom-field-item .value.url-value:hover {
   color: #66b1ff;
+}
+
+/* 执行日志按钮样式 */
+.log-btn {
+  padding: 2px 4px;
+  font-size: 12px;
+}
+
+.log-btn:hover {
+  color: #3672E0;
+}
+
+/* 执行日志 tooltip 样式 */
+::v-deep .log-tooltip-content {
+  max-width: 400px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+::v-deep .log-tooltip-content .log-item {
+  margin-bottom: 8px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+::v-deep .log-tooltip-content .log-item:last-child {
+  margin-bottom: 0;
+}
+
+::v-deep .log-tooltip-content .log-time {
+  color: #909399;
+  font-size: 12px;
+  margin-right: 6px;
+}
+
+::v-deep .log-tooltip-content .log-text {
+  color: #606266;
+  font-size: 13px;
 }
 </style>

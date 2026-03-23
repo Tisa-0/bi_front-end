@@ -3,10 +3,12 @@
     <!-- 顶部操作栏 -->
     <div class="flow-header">
       <el-input v-model="flowName" placeholder="请输入流程名称" style="width: 200px;"></el-input>
-      <el-input v-if="!currentFlowId" v-model="flowCode" placeholder="请输入流程编码" style="width: 200px; margin-left: 10px;"></el-input>
+      <el-input v-if="!currentFlowId" v-model="flowCode" placeholder="请输入流程编码"
+        style="width: 200px; margin-left: 10px;"></el-input>
       <el-input v-else v-model="flowCode" placeholder="流程编码" style="width: 200px; margin-left: 10px;"></el-input>
       <el-select v-model="flowModuleCode" placeholder="选择所属模块" style="width: 150px; margin-left: 10px;">
-        <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName" :value="mod.moduleCode"></el-option>
+        <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
+          :value="mod.moduleCode"></el-option>
       </el-select>
       <el-checkbox v-model="canInitiate" :true-label="1" :false-label="0"
         style="margin-left: 20px;">允许主动发起</el-checkbox>
@@ -29,11 +31,14 @@
         <div class="node-item" @mousedown="startDrag('approve', '审批节点')">
           <i class="el-icon-s-data"></i> 审批节点
         </div>
-        <div class="node-item" @mousedown="startDrag('notify', '通知节点')">
-          <i class="el-icon-bell"></i> 通知节点
-        </div>
         <div class="node-item" @mousedown="startDrag('text', '文本节点')">
           <i class="el-icon-document"></i> 文本节点
+        </div>
+        <div class="node-item" @mousedown="startDrag('logic_and', '逻辑与')" style="border-color: #e6a23c;">
+          <i class="el-icon-more"></i> 逻辑与
+        </div>
+        <div class="node-item" @mousedown="startDrag('logic_or', '逻辑或')" style="border-color: #67c23a;">
+          <i class="el-icon-more-outline"></i> 逻辑或
         </div>
         <div class="node-item" @mousedown="startDrag('end', '结束节点')">
           <i class="el-icon-circle-close"></i> 结束节点
@@ -61,91 +66,162 @@
       <!-- 右侧节点配置 -->
       <div class="flow-node-config">
         <div v-if="selectedNode" class="config-panel">
-          <div class="config-title">节点配置</div>
           <el-form :model="nodeForm" label-width="80px" size="small">
-            <el-form-item label="节点名称">
-              <el-input v-model="nodeForm.name"></el-input>
-            </el-form-item>
+            <!-- 审批节点：双页签配置 -->
+            <template v-if="nodeForm.type === 'approve'">
+              <el-tabs v-model="nodeConfigTab" class="node-config-tabs">
+                <el-tab-pane label="节点属性" name="node">
+                  <!-- 节点名称 -->
+                  <el-form-item label="节点名称">
+                    <el-input v-model="nodeForm.name"></el-input>
+                  </el-form-item>
 
-            <!-- 非开始/结束节点：显示 nodeKey 输入框 -->
-            <el-form-item label="node_key" v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end'">
-              <el-input v-model="nodeForm.nodeKey" placeholder="请输入唯一标识"></el-input>
-            </el-form-item>
+                  <!-- 非开始/结束/逻辑节点：显示 nodeKey 输入框 -->
+                  <el-form-item label="节点key" v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end' && nodeForm.type !== 'logic_and' && nodeForm.type !== 'logic_or'">
+                    <el-input v-model="nodeForm.nodeKey" placeholder="请输入唯一标识"></el-input>
+                  </el-form-item>
 
-            <el-form-item label="节点类型">
-              <el-tag>{{ getNodeTypeName(nodeForm.type) }}</el-tag>
-            </el-form-item>
+                  <el-form-item label="节点类型">
+                    <el-tag>{{ getNodeTypeName(nodeForm.type) }}</el-tag>
+                  </el-form-item>
 
-              <!-- 审批/通知节点：处理人配置 -->
-            <template v-if="nodeForm.type === 'approve' || nodeForm.type === 'notify'">
-              <el-form-item label="处理人类型">
-                <el-radio-group v-model="nodeForm.handlerType" size="small">
-                  <el-radio label="role">按角色</el-radio>
-                  <el-radio label="user">按用户</el-radio>
-                  <el-radio label="dynamic">动态用户</el-radio>
-                </el-radio-group>
-              </el-form-item>
+                  <!-- 审批人类型 -->
+                  <el-form-item label="审批人类型">
+                    <el-radio-group v-model="nodeForm.handlerType" size="small">
+                      <el-radio label="role">按角色</el-radio>
+                      <el-radio label="user">按用户</el-radio>
+                      <el-radio label="dynamic">动态用户</el-radio>
+                    </el-radio-group>
+                  </el-form-item>
 
-              <!-- 动态用户说明 -->
-              <el-alert v-if="nodeForm.handlerType === 'dynamic'"
-                title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定"
-                type="info" :closable="false" show-icon style="margin-bottom: 15px;">
-              </el-alert>
+                  <!-- 动态用户说明 -->
+                  <el-alert v-if="nodeForm.handlerType === 'dynamic'" title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定" type="info"
+                    :closable="false" show-icon style="margin-bottom: 15px;">
+                  </el-alert>
 
-              <!-- 按角色时：选择模块 -->
-              <el-form-item label="模块" v-if="nodeForm.handlerType === 'role'">
-                <el-select v-model="nodeForm.moduleCode" placeholder="选择模块" @change="onModuleChange"
-                  style="width: 100%;">
-                  <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
-                    :value="mod.moduleCode"></el-option>
-                </el-select>
-              </el-form-item>
+                  <!-- 按角色时：选择模块 -->
+                  <el-form-item label="审批人模块" v-if="nodeForm.handlerType === 'role'">
+                    <el-select v-model="nodeForm.moduleCode" placeholder="选择模块" @change="onModuleChange"
+                      style="width: 100%;">
+                      <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
+                        :value="mod.moduleCode"></el-option>
+                    </el-select>
+                  </el-form-item>
 
-              <el-form-item label="处理人" v-if="nodeForm.handlerType === 'role'">
-                <el-select v-model="nodeForm.handlerIds" multiple placeholder="选择角色" style="width: 100%;">
-                  <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
-                    :value="role.id.toString()"></el-option>
-                </el-select>
-              </el-form-item>
+                  <!-- 审批人 -->
+                  <el-form-item label="审批人">
+                    <el-select v-if="nodeForm.handlerType === 'role'" v-model="nodeForm.handlerIds" multiple
+                      placeholder="选择角色" style="width: 100%;">
+                      <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
+                        :value="role.id.toString()"></el-option>
+                    </el-select>
+                    <el-select v-if="nodeForm.handlerType === 'user'" v-model="nodeForm.handlerIds" multiple
+                      placeholder="选择用户" style="width: 100%;">
+                      <el-option v-for="user in userList" :key="user.id" :label="user.username"
+                        :value="user.id.toString()"></el-option>
+                    </el-select>
+                  </el-form-item>
 
-              <el-form-item label="处理人" v-if="nodeForm.handlerType === 'user'">
-                <el-select v-model="nodeForm.handlerIds" multiple placeholder="选择用户" style="width: 100%;">
-                  <el-option v-for="user in userList" :key="user.id" :label="user.username"
-                    :value="user.id.toString()"></el-option>
-                </el-select>
-              </el-form-item>
+                  <!-- 审批节点：审批后调用模块 -->
+                  <el-form-item label="业务执行模块">
+                    <el-select v-model="nodeForm.executeModules" multiple placeholder="选择调用的模块" style="width: 100%;">
+                      <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
+                        :value="mod.moduleCode"></el-option>
+                    </el-select>
+                    <div style="color: #909399; font-size: 12px; margin-top: 4px;">
+                      审批通过后，将向这些模块发送请求，携带流程自定义参数、审批人等信息
+                    </div>
+                  </el-form-item>
 
-              <!-- 通知节点专属：通知内容 -->
-              <el-form-item label="通知内容" v-if="nodeForm.type === 'notify'">
-                <el-input type="textarea" v-model="nodeForm.notifyContent" rows="3" placeholder="请输入通知内容"></el-input>
-              </el-form-item>
+                  <!-- 自定义字段配置 -->
+                  <el-form-item label="自定义字段">
+                    <div class="custom-fields-container">
+                      <div v-for="(field, index) in nodeForm.customFields" :key="index" class="custom-field-item">
+                        <el-input v-model="field.fieldName" placeholder="英文名称" style="width: 40%;"></el-input>
+                        <el-input v-model="field.fieldLabel" placeholder="中文名称"
+                          style="width: 40%; margin-left: 5px;"></el-input>
+                        <el-button type="danger" icon="el-icon-delete" size="small" @click="removeCustomField(index)"
+                          style="margin-left: 5px;"></el-button>
+                      </div>
+                      <el-button type="text" @click="addCustomField" icon="el-icon-plus" size="small">添加自定义字段</el-button>
+                    </div>
+                  </el-form-item>
+                </el-tab-pane>
 
-              <!-- 自定义字段配置 -->
-              <el-form-item label="自定义字段">
-                <div class="custom-fields-container">
-                  <div v-for="(field, index) in nodeForm.customFields" :key="index" class="custom-field-item">
-                    <el-input v-model="field.fieldName" placeholder="英文名称" style="width: 40%;"></el-input>
-                    <el-input v-model="field.fieldLabel" placeholder="中文名称" style="width: 40%; margin-left: 5px;"></el-input>
-                    <el-button type="danger" icon="el-icon-delete" size="small" @click="removeCustomField(index)" style="margin-left: 5px;"></el-button>
-                  </div>
-                  <el-button type="text" @click="addCustomField" icon="el-icon-plus" size="small">添加自定义字段</el-button>
-                </div>
-              </el-form-item>
+                <!-- 通知属性页签 -->
+                <el-tab-pane label="通知属性" name="notify">
+                  <el-form-item label="是否开启通知">
+                    <el-switch v-model="nodeForm.enableNotify" active-value="1" inactive-value="0"></el-switch>
+                  </el-form-item>
+
+                  <template v-if="nodeForm.enableNotify === '1'">
+                    <el-form-item label="通知方式">
+                      <el-radio-group v-model="nodeForm.notifyType">
+                        <el-radio label="畅聊">畅聊</el-radio>
+                        <el-radio label="邮件">邮件</el-radio>
+                        <el-radio label="知会">知会</el-radio>
+                      </el-radio-group>
+                    </el-form-item>
+
+                    <el-form-item label="通知内容模板">
+                      <el-input type="textarea" v-model="nodeForm.notifyContent" rows="4"
+                        placeholder="请输入通知内容模板"></el-input>
+                    </el-form-item>
+                  </template>
+                </el-tab-pane>
+              </el-tabs>
             </template>
 
-            <!-- 文本节点：仅配置自定义字段（自动通过，用于数据提示） -->
-            <template v-if="nodeForm.type === 'text'">
-              <el-alert title="文本节点会在流程中自动通过，仅用于配置自定义字段进行数据提示" type="info" :closable="false" style="margin-bottom: 15px;"></el-alert>
-              <el-form-item label="自定义字段">
-                <div class="custom-fields-container">
-                  <div v-for="(field, index) in nodeForm.customFields" :key="index" class="custom-field-item">
-                    <el-input v-model="field.fieldName" placeholder="英文名称" style="width: 40%;"></el-input>
-                    <el-input v-model="field.fieldLabel" placeholder="中文名称" style="width: 40%; margin-left: 5px;"></el-input>
-                    <el-button type="danger" icon="el-icon-delete" size="small" @click="removeCustomField(index)" style="margin-left: 5px;"></el-button>
-                  </div>
-                  <el-button type="text" @click="addCustomField" icon="el-icon-plus" size="small">添加自定义字段</el-button>
-                </div>
+            <!-- 非审批节点：简单配置 -->
+            <template v-else>
+              <!-- 节点名称 -->
+              <el-form-item label="节点名称">
+                <el-input v-model="nodeForm.name"></el-input>
               </el-form-item>
+
+              <!-- 非开始/结束/逻辑节点：显示 nodeKey 输入框 -->
+              <el-form-item label="节点key" v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end' && nodeForm.type !== 'logic_and' && nodeForm.type !== 'logic_or'">
+                <el-input v-model="nodeForm.nodeKey" placeholder="请输入唯一标识"></el-input>
+              </el-form-item>
+
+              <el-form-item label="节点类型">
+                <el-tag>{{ getNodeTypeName(nodeForm.type) }}</el-tag>
+              </el-form-item>
+
+              <!-- 逻辑与/逻辑或节点：显示说明和前置节点信息 -->
+              <template v-if="nodeForm.type === 'logic_and' || nodeForm.type === 'logic_or'">
+                <el-alert
+                  :title="nodeForm.type === 'logic_and' ? '逻辑与：当前置审批节点全部通过后，才会进入下一节点' : '逻辑或：当前置审批节点中任意一个通过后，即可进入下一节点'"
+                  :type="nodeForm.type === 'logic_and' ? 'warning' : 'success'"
+                  :closable="false"
+                  show-icon
+                  style="margin-bottom: 15px;">
+                </el-alert>
+                <el-form-item label="说明">
+                  <div style="color: #909399; font-size: 12px; line-height: 1.5;">
+                    <p v-if="nodeForm.type === 'logic_and'">请将需要"与"判断的审批节点连线到此节点的前置连接点（左侧），所有前置审批节点通过后自动流转。</p>
+                    <p v-else>请将需要"或"判断的审批节点连线到此节点的前置连接点（左侧），任意一个前置审批节点通过后即可流转。</p>
+                  </div>
+                </el-form-item>
+              </template>
+
+              <!-- 文本节点：仅配置自定义字段（自动通过，用于数据提示） -->
+              <template v-if="nodeForm.type === 'text'">
+                <el-alert title="文本节点会在流程中自动通过，仅用于配置自定义字段进行数据提示" type="info" :closable="false"
+                  style="margin-bottom: 15px;"></el-alert>
+                <el-form-item label="自定义字段">
+                  <div class="custom-fields-container">
+                    <div v-for="(field, index) in nodeForm.customFields" :key="index" class="custom-field-item">
+                      <el-input v-model="field.fieldName" placeholder="英文名称" style="width: 40%;"></el-input>
+                      <el-input v-model="field.fieldLabel" placeholder="中文名称"
+                        style="width: 40%; margin-left: 5px;"></el-input>
+                      <el-button type="danger" icon="el-icon-delete" size="small" @click="removeCustomField(index)"
+                        style="margin-left: 5px;"></el-button>
+                    </div>
+                    <el-button type="text" @click="addCustomField" icon="el-icon-plus" size="small">添加自定义字段</el-button>
+                  </div>
+                </el-form-item>
+              </template>
             </template>
 
             <!-- 操作按钮区域 -->
@@ -213,12 +289,8 @@
           </el-table-column>
           <el-table-column prop="optionJson" label="选项配置" min-width="180">
             <template slot-scope="scope">
-              <el-input v-if="scope.row.paramType === 'select'"
-                v-model="scope.row.optionJson"
-                placeholder='如: [{"label":"男","value":"1"}]'
-                size="small"
-                type="textarea"
-                :rows="2"></el-input>
+              <el-input v-if="scope.row.paramType === 'select'" v-model="scope.row.optionJson"
+                placeholder='如: [{"label":"男","value":"1"}]' size="small" type="textarea" :rows="2"></el-input>
               <span v-else class="no-options">非下拉框无需配置</span>
             </template>
           </el-table-column>
@@ -285,8 +357,13 @@ export default {
         handlerIds: [],
         moduleCode: '', // 所属模块
         notifyContent: '',
-        customFields: [] // 自定义字段配置
-      }
+        customFields: [], // 自定义字段配置
+        executeModules: [], // 审批后调用的模块
+        enableNotify: '0', // 是否开启通知
+        notifyType: '畅聊' // 通知方式
+      },
+      // 节点配置页签
+      nodeConfigTab: 'node'
     }
   },
   mounted() {
@@ -321,9 +398,10 @@ export default {
               const nodeStyle = {
                 start: { bg: '#e6f7ff', border: '#1677ff' },
                 approve: { bg: '#ffffff', border: '#333333' },
-                notify: { bg: '#fff7e6', border: '#faad14' },
                 end: { bg: '#fff1f0', border: '#ff4d4f' },
-                text: { bg: '#f0f5ff', border: '#722ed1' }
+                text: { bg: '#f0f5ff', border: '#722ed1' },
+                logic_and: { bg: '#fff7e6', border: '#e6a23c' },
+                logic_or: { bg: '#e6fff0', border: '#67c23a' }
               }
               // 如果没有样式，使用默认样式
               const style = nodeStyle[node.type] || { bg: '#ffffff', border: '#409eff' }
@@ -416,9 +494,10 @@ export default {
       const typeMap = {
         start: '开始节点',
         approve: '审批节点',
-        notify: '通知节点',
         end: '结束节点',
-        text: '文本节点'
+        text: '文本节点',
+        logic_and: '逻辑与',
+        logic_or: '逻辑或'
       }
       return typeMap[type] || type
     },
@@ -428,22 +507,32 @@ export default {
       const nodeStyle = {
         start: { bg: '#e6f7ff', border: '#1677ff' },
         approve: { bg: '#ffffff', border: '#333333' },
-        notify: { bg: '#fff7e6', border: '#faad14' },
         end: { bg: '#fff1f0', border: '#ff4d4f' },
-        text: { bg: '#f0f5ff', border: '#722ed1' }
+        text: { bg: '#f0f5ff', border: '#722ed1' },
+        logic_and: { bg: '#fff7e6', border: '#e6a23c' },
+        logic_or: { bg: '#e6fff0', border: '#67c23a' }
+      }
+
+      // 逻辑与/逻辑或节点使用固定key
+      const fixedNodeKeys = {
+        logic_and: 'logic_and',
+        logic_or: 'logic_or'
       }
 
       const nodeData = {
         id: nodeId,
         name: name,
-        nodeKey: '',
+        nodeKey: fixedNodeKeys[type] || '',
         type: type,
         x: 100 + this.nodes.length * 150,
         y: 200,
         handlerType: 'role',
         handlerIds: [],
         notifyContent: '',
-        customFields: []
+        customFields: [],
+        executeModules: [],
+        enableNotify: '0',
+        notifyType: '畅聊'
       }
 
       this.nodes.push(nodeData)
@@ -580,7 +669,10 @@ export default {
           handlerIds: node.handlerIds || [],
           moduleCode: nodeModuleCode,
           notifyContent: node.notifyContent || '',
-          customFields: customFields
+          customFields: customFields,
+          executeModules: node.executeModules || [],
+          enableNotify: node.enableNotify || '0',
+          notifyType: node.notifyType || '畅聊'
         }
         // 切换到节点对应的模块并加载角色
         if (nodeModuleCode !== this.selectedModule) {
@@ -611,6 +703,27 @@ export default {
       this.nodeForm.handlerIds = []
     },
 
+    // 获取审批人名称列表
+    getHandlerNames(handlerIds, handlerType) {
+      if (!handlerIds || handlerIds.length === 0) {
+        return '（未指定）'
+      }
+      if (handlerType === 'role') {
+        const names = handlerIds.map(id => {
+          const role = this.roleList.find(r => r.id.toString() === id)
+          return role ? role.roleName : id
+        })
+        return names.join('、')
+      } else if (handlerType === 'user') {
+        const names = handlerIds.map(id => {
+          const user = this.userList.find(u => u.id.toString() === id)
+          return user ? user.username : id
+        })
+        return names.join('、')
+      }
+      return handlerIds.join('、')
+    },
+
     deselectNode() {
       this.selectedNode = null
     },
@@ -637,6 +750,22 @@ export default {
       node.moduleCode = this.nodeForm.moduleCode // 保存模块信息
       node.notifyContent = this.nodeForm.notifyContent
       node.customFields = this.nodeForm.customFields // 保存自定义字段配置
+      node.executeModules = this.nodeForm.executeModules // 保存审批后调用模块
+      node.enableNotify = this.nodeForm.enableNotify
+      node.notifyType = this.nodeForm.notifyType
+
+      // 模拟通知效果：当开启通知时打印相关信息
+      if (node.type === 'approve' && node.enableNotify === '1') {
+        const handlerTypeMap = { role: '按角色', user: '按用户', dynamic: '动态用户' }
+        const handlerNames = this.getHandlerNames(node.handlerIds, node.handlerType)
+        console.log('========== 通知模拟 ==========')
+        console.log('节点名称:', node.name)
+        console.log('审批人类型:', handlerTypeMap[node.handlerType] || node.handlerType)
+        console.log('审批人:', handlerNames)
+        console.log('通知类型:', node.notifyType)
+        console.log('通知内容:', node.notifyContent || '（未填写）')
+        console.log('==============================')
+      }
 
       // 更新节点显示
       const nodeDom = document.getElementById(node.id)
@@ -996,7 +1125,10 @@ export default {
           handlerIds: n.handlerIds.join(','),
           moduleCode: n.moduleCode || '',
           notifyContent: n.notifyContent || '',
-          customFields: n.customFields ? JSON.stringify(n.customFields) : ''
+          customFields: n.customFields ? JSON.stringify(n.customFields) : '',
+          executeModules: (n.executeModules || []).join(','),
+          enableNotify: n.enableNotify || '0',
+          notifyType: n.notifyType || '畅聊'
         })),
         // 添加连线数据
         lines: this.lines.map(l => ({
@@ -1150,7 +1282,7 @@ export default {
 }
 
 .flow-node-config {
-  width: 380px;
+  width: 450px;
   background: #f5f7fa;
   border-left: 1px solid #eee;
   padding: 10px;
@@ -1174,6 +1306,12 @@ export default {
 .config-panel .el-form-item__label {
   padding: 0 8px 0 0;
   color: #606266;
+  width: 110px;
+  white-space: nowrap;
+}
+
+.config-panel .el-form-item__content {
+  margin-left: 110px !important;
 }
 
 .config-panel .el-input__inner,
@@ -1256,6 +1394,19 @@ export default {
 
 .custom-fields-container {
   width: 100%;
+}
+
+/* 节点配置页签样式 */
+.node-config-tabs {
+  margin-top: -5px;
+}
+
+.node-config-tabs .el-tabs__header {
+  margin-bottom: 10px;
+}
+
+.node-config-tabs .el-form-item {
+  margin-bottom: 12px;
 }
 
 .custom-field-item {

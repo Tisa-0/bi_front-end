@@ -34,13 +34,32 @@
             <el-tag :type="getStatusTagType(scope.row.statusName)" size="small">{{ scope.row.statusName }}</el-tag>
           </template>
         </el-table-column>
+        <!-- 【新增】显示外部模块执行日志 -->
+        <el-table-column prop="executeLog" label="执行日志" width="150">
+          <template slot-scope="scope">
+            <el-tooltip v-if="scope.row.executeLog" effect="dark" placement="top" :open-delay="300">
+              <div slot="content" class="log-tooltip-content">
+                <div v-for="(log, index) in parseExecuteLog(scope.row.executeLog)" :key="index" class="log-item">
+                  <span class="log-time">[{{ log.time }}]</span>
+                  <span class="log-text">{{ log.content }}</span>
+                </div>
+              </div>
+              <el-button type="text" size="mini" class="log-btn">
+                <i class="el-icon-document"></i> 查看日志
+              </el-button>
+            </el-tooltip>
+            <span v-else style="color: #c0c4cc;">无</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="createTime" label="发起时间" width="180">
           <template slot-scope="scope">{{ formatDate(scope.row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        <el-table-column label="操作" width="210" fixed="right">
           <template slot-scope="scope">
             <div class="table-actions">
               <el-button size="mini" type="text" icon="el-icon-view" @click.stop="viewDetail(scope.row)">详情</el-button>
+              <el-button size="mini" type="text" icon="el-icon-bell" class="notify-btn"
+                @click.stop="handleNotify(scope.row)" v-if="scope.row.statusName === '运行中' && scope.row.enableNotify === '1'">通知</el-button>
               <el-button size="mini" type="text" icon="el-icon-close" class="cancel-btn"
                 @click.stop="cancelFlow(scope.row)" v-if="scope.row.statusName === '运行中'">撤销</el-button>
             </div>
@@ -67,7 +86,7 @@
 </template>
 
 <script>
-import { myInitiated, cancelFlow as apiCancelFlow, listFlowDefinition } from '@/api/flow'
+import { myInitiated, cancelFlow as apiCancelFlow, listFlowDefinition, triggerNotify } from '@/api/flow'
 import { getModuleList } from '@/api/modules'
 import { getTenantList } from '@/api/tenant'
 
@@ -198,6 +217,30 @@ export default {
       })
     },
 
+    // 主动触发通知
+    async handleNotify(row) {
+      this.$confirm(`确定要向当前节点「${row.currentNodeName}」的审批人发送通知吗？`, '通知确认', {
+        type: 'info',
+        customClass: 'modern-confirm',
+        confirmButtonText: '确认发送',
+        cancelButtonText: '取消'
+      }).then(async () => {
+        try {
+          const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
+          const res = await triggerNotify(row.id, userId)
+          if (res.code === 200) {
+            this.$message.success(res.data || '通知发送成功')
+          } else {
+            this.$message.warning(res.data || res.msg || '通知发送失败')
+          }
+        } catch (error) {
+          this.$message.error('通知发送失败')
+        }
+      }).catch(() => {
+        this.$message.info('已取消操作')
+      })
+    },
+
     formatDate(time) {
       if (!time) return ''
       const date = new Date(time)
@@ -218,6 +261,17 @@ export default {
         case '已撤销': return 'info'
         case '已终止': return 'danger'
         default: return ''
+      }
+    },
+
+    // 【新增】解析执行日志为数组
+    parseExecuteLog(logJson) {
+      if (!logJson) return []
+      try {
+        const logs = typeof logJson === 'string' ? JSON.parse(logJson) : logJson
+        return Array.isArray(logs) ? logs : []
+      } catch (e) {
+        return []
       }
     }
   }
@@ -311,5 +365,38 @@ export default {
 
 .table-actions .cancel-btn:hover {
   color: #EF4444;
+}
+
+/* 通知按钮样式 */
+.table-actions .notify-btn:hover {
+  color: #3672E0;
+}
+
+/* 【新增】执行日志 tooltip 样式 */
+::v-deep .log-tooltip-content {
+  max-width: 400px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+::v-deep .log-tooltip-content .log-item {
+  margin-bottom: 8px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+::v-deep .log-tooltip-content .log-item:last-child {
+  margin-bottom: 0;
+}
+
+::v-deep .log-tooltip-content .log-time {
+  color: #909399;
+  font-size: 12px;
+  margin-right: 6px;
+}
+
+::v-deep .log-tooltip-content .log-text {
+  color: #606266;
+  font-size: 13px;
 }
 </style>

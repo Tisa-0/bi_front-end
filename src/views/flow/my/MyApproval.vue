@@ -26,7 +26,34 @@
             <el-tabs v-model="activeTab" @tab-click="handleTabClick" class="modern-tabs">
                 <el-tab-pane label="待处理" name="0"></el-tab-pane>
                 <el-tab-pane label="已处理" name="1"></el-tab-pane>
+                <!-- 【新增】业务执行中/失败状态 -->
+                <el-tab-pane label="业务执行中" name="3">
+                    <span slot="label">
+                        <i class="el-icon-loading" style="margin-right: 4px;"></i>业务执行中
+                    </span>
+                </el-tab-pane>
+                <el-tab-pane label="逻辑处理失败" name="4">
+                    <span slot="label">
+                        <i class="el-icon-warning" style="margin-right: 4px;"></i>逻辑处理失败
+                    </span>
+                </el-tab-pane>
             </el-tabs>
+
+            <!-- 业务执行中提示 -->
+            <el-alert v-if="activeTab === '3'" type="info" :closable="false" show-icon style="margin-bottom: 15px;">
+                <template slot="title">
+                    <i class="el-icon-info"></i>
+                    审批已通过，正在等待外部业务模块执行完成。请稍候，模块执行完成后流程将自动流转。
+                </template>
+            </el-alert>
+
+            <!-- 逻辑处理失败提示 -->
+            <el-alert v-if="activeTab === '4'" type="warning" :closable="false" show-icon style="margin-bottom: 15px;">
+                <template slot="title">
+                    <i class="el-icon-warning"></i>
+                    外部业务模块执行失败，可点击「重新审批」重试。
+                </template>
+            </el-alert>
 
             <!-- 表格 -->
             <el-table :data="approvalList" v-loading="tableLoading" class="modern-table" stripe>
@@ -40,6 +67,31 @@
                 <el-table-column prop="executeTime" label="处理时间" width="170" v-if="activeTab === '1'">
                     <template slot-scope="scope">{{ formatDate(scope.row.executeTime) }}</template>
                 </el-table-column>
+                <!-- 【新增】显示状态标签 -->
+                <el-table-column prop="status" label="状态" width="130" v-if="activeTab === '3' || activeTab === '4'">
+                    <template slot-scope="scope">
+                        <el-tag :type="scope.row.status === 3 ? 'info' : 'danger'" size="small">
+                            {{ getStatusText(scope.row.status) }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <!-- 【新增】显示外部模块执行日志 -->
+                <el-table-column prop="executeLog" label="执行日志" width="150" v-if="activeTab === '3' || activeTab === '4'">
+                    <template slot-scope="scope">
+                        <el-tooltip v-if="scope.row.executeLog" effect="dark" placement="top" :open-delay="300">
+                            <div slot="content" class="log-tooltip-content">
+                                <div v-for="(log, index) in parseExecuteLog(scope.row.executeLog)" :key="index" class="log-item">
+                                    <span class="log-time">[{{ log.time }}]</span>
+                                    <span class="log-text">{{ log.content }}</span>
+                                </div>
+                            </div>
+                            <el-button type="text" size="mini" class="log-btn">
+                                <i class="el-icon-document"></i> 查看日志
+                            </el-button>
+                        </el-tooltip>
+                        <span v-else style="color: #c0c4cc;">无</span>
+                    </template>
+                </el-table-column>
                 <el-table-column prop="action" label="处理结果" width="100" v-if="activeTab === '1'">
                     <template slot-scope="scope">
                         <el-tag :type="scope.row.action === 'approve' ? 'success' : 'danger'" size="small">
@@ -47,7 +99,7 @@
                         </el-tag>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" width="220" fixed="right">
+                <el-table-column label="操作" width="280" fixed="right">
                     <template slot-scope="scope">
                         <div class="table-actions">
                             <el-button size="mini" type="text" icon="el-icon-view"
@@ -57,6 +109,17 @@
                                     @click="approve(scope.row, 'approve')">通过</el-button>
                                 <el-button size="mini" type="text" icon="el-icon-close" class="reject-btn"
                                     @click="approve(scope.row, 'reject')">驳回</el-button>
+                            </template>
+                            <!-- 【新增】逻辑处理失败时可重新审批 -->
+                            <template v-if="activeTab === '4'">
+                                <el-button size="mini" type="text" icon="el-icon-refresh" class="reset-btn"
+                                    @click="handleResetTask(scope.row)">重新审批</el-button>
+                            </template>
+                            <!-- 【新增】业务执行中时可查看详情 -->
+                            <template v-if="activeTab === '3'">
+                                <el-button size="mini" type="text" icon="el-icon-refresh" @click="loadMyApproval">
+                                    刷新状态
+                                </el-button>
                             </template>
                         </div>
                     </template>
@@ -77,13 +140,18 @@
             </el-pagination>
 
             <el-empty v-if="approvalList.length === 0 && !tableLoading"
-                :description="activeTab === '0' ? '暂无待处理任务' : '暂无已处理任务'"></el-empty>
+                :description="getEmptyDescription"></el-empty>
         </div>
 
         <!-- 审批弹窗 -->
         <el-dialog :title="approveForm.action === 'approve' ? '审批通过' : '审批驳回'" :visible.sync="dialogVisible"
             width="450px" class="modern-dialog" :close-on-click-modal="false">
             <el-form :model="approveForm" label-width="80px" class="modern-form">
+                <!-- 【新增】配置了业务执行模块时的提示 -->
+                <el-alert v-if="approveForm.action === 'approve' && hasExecuteModules" 
+                    title="该节点配置了业务执行模块，审批后需等待模块执行完成"
+                    type="info" :closable="false" show-icon style="margin-bottom: 15px;">
+                </el-alert>
                 <el-form-item label="审批意见">
                     <el-input type="textarea" v-model="approveForm.comment" rows="4"
                         placeholder="请输入审批意见（必填）"></el-input>
@@ -96,11 +164,30 @@
                 </el-button>
             </span>
         </el-dialog>
+
+        <!-- 【新增】重新审批弹窗 -->
+        <el-dialog title="重新审批" :visible.sync="resetDialogVisible"
+            width="450px" class="modern-dialog" :close-on-click-modal="false">
+            <el-form :model="resetForm" label-width="80px" class="modern-form">
+                <el-alert title="外部模块执行失败，可以重新发起审批" type="warning" :closable="false" show-icon style="margin-bottom: 15px;">
+                </el-alert>
+                <el-form-item label="重置原因">
+                    <el-input type="textarea" v-model="resetForm.reason" rows="3"
+                        placeholder="请输入重置原因（可选）"></el-input>
+                </el-form-item>
+            </el-form>
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="resetDialogVisible = false" class="cancel-btn">取消</el-button>
+                <el-button type="primary" @click="submitReset" :loading="resetLoading" class="submit-btn">
+                    {{ resetLoading ? '提交中...' : '确认重置' }}
+                </el-button>
+            </span>
+        </el-dialog>
     </div>
 </template>
 
 <script>
-import { myApproval, approveFlow as apiApproveFlow, listFlowDefinition } from '@/api/flow'
+import { myApproval, approveFlow as apiApproveFlow, listFlowDefinition, resetTaskStatus, getFlowDefinitionDetail } from '@/api/flow'
 import { getModuleList } from '@/api/modules'
 import { getTenantList } from '@/api/tenant'
 
@@ -131,8 +218,31 @@ export default {
             approveForm: {
                 taskId: '',
                 action: '',
-                comment: ''
+                comment: '',
+                instanceId: null
+            },
+            // 【新增】重新审批相关
+            resetDialogVisible: false,
+            resetLoading: false,
+            resetForm: {
+                taskId: '',
+                reason: ''
+            },
+            // 【新增】当前选中行的流程信息
+            currentFlowDetail: null,
+            hasExecuteModules: false
+        }
+    },
+    computed: {
+        // 根据Tab返回空状态描述
+        getEmptyDescription() {
+            const descriptions = {
+                '0': '暂无待处理任务',
+                '1': '暂无已处理任务',
+                '3': '暂无正在业务执行中的任务',
+                '4': '暂无逻辑处理失败的任务'
             }
+            return descriptions[this.activeTab] || '暂无数据'
         }
     },
     mounted() {
@@ -142,6 +252,17 @@ export default {
         this.loadMyApproval()
     },
     methods: {
+        // 【新增】获取状态文本
+        getStatusText(status) {
+            const statusMap = {
+                0: '待处理',
+                1: '已通过',
+                2: '已驳回',
+                3: '业务执行中',
+                4: '逻辑处理失败'
+            }
+            return statusMap[status] || '未知'
+        },
         // 加载流程列表
         async loadFlowList() {
             try {
@@ -230,10 +351,47 @@ export default {
             this.approveForm.taskId = row.id
             this.approveForm.action = action
             this.approveForm.comment = ''
+            this.approveForm.instanceId = row.instanceId
+            this.hasExecuteModules = false
+            this.currentFlowDetail = null
+            
+            // 【新增】检查该节点是否配置了业务执行模块
+            this.checkExecuteModules(row)
+            
             this.dialogVisible = true
         },
 
+        // 【新增】检查审批节点是否配置了业务执行模块
+        async checkExecuteModules(row) {
+            try {
+                // 从行数据中获取流程信息（如果API返回了flowId）
+                const flowId = row.flowId
+                if (flowId) {
+                    const res = await getFlowDefinitionDetail(flowId)
+                    if (res.data && res.data.flowJson) {
+                        const flowData = typeof res.data.flowJson === 'string' 
+                            ? JSON.parse(res.data.flowJson) 
+                            : res.data.flowJson
+                        if (flowData.nodes) {
+                            const node = flowData.nodes.find(n => n.nodeKey === row.nodeKey)
+                            if (node && node.executeModules && node.executeModules.length > 0) {
+                                this.hasExecuteModules = true
+                                this.currentFlowDetail = res.data
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('检查业务执行模块失败', error)
+            }
+        },
+
         async submitApprove() {
+            if (!this.approveForm.comment || !this.approveForm.comment.trim()) {
+                this.$message.error('请输入审批意见')
+                return
+            }
+            
             this.submitLoading = true
             try {
                 const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
@@ -246,11 +404,44 @@ export default {
 
                 this.dialogVisible = false
                 this.loadMyApproval()
-                this.$message.success(this.approveForm.action === 'approve' ? '审批通过' : '审批驳回')
+                
+                // 【新增】根据是否配置了业务执行模块显示不同提示
+                if (this.approveForm.action === 'approve' && this.hasExecuteModules) {
+                    this.$message.success('审批已提交，当前处于「业务执行中」状态，等待外部模块执行完成')
+                } else {
+                    this.$message.success(this.approveForm.action === 'approve' ? '审批通过' : '审批驳回')
+                }
             } catch (error) {
-                this.$message.error('操作失败')
+                this.$message.error('操作失败：' + (error.message || '未知错误'))
             } finally {
                 this.submitLoading = false
+            }
+        },
+
+        // 【新增】打开重新审批弹窗
+        handleResetTask(row) {
+            this.resetForm.taskId = row.id
+            this.resetForm.reason = ''
+            this.resetDialogVisible = true
+        },
+
+        // 【新增】提交重新审批
+        async submitReset() {
+            this.resetLoading = true
+            try {
+                const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
+                await resetTaskStatus(this.resetForm.taskId, userId, this.resetForm.reason)
+                
+                this.resetDialogVisible = false
+                this.$message.success('任务已重置，可以重新审批')
+                
+                // 切换回待处理Tab并刷新
+                this.activeTab = '0'
+                this.loadMyApproval()
+            } catch (error) {
+                this.$message.error('重置失败：' + (error.message || '未知错误'))
+            } finally {
+                this.resetLoading = false
             }
         },
 
@@ -264,6 +455,17 @@ export default {
             const minutes = String(date.getMinutes()).padStart(2, '0')
             const seconds = String(date.getSeconds()).padStart(2, '0')
             return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+        },
+
+        // 【新增】解析执行日志为数组
+        parseExecuteLog(logJson) {
+            if (!logJson) return []
+            try {
+                const logs = typeof logJson === 'string' ? JSON.parse(logJson) : logJson
+                return Array.isArray(logs) ? logs : []
+            } catch (e) {
+                return []
+            }
         }
     }
 }
@@ -435,5 +637,38 @@ export default {
 .submit-btn {
     border-radius: 6px;
     padding: 10px 24px;
+}
+
+/* 【新增】重新审批按钮样式 */
+.table-actions .reset-btn:hover {
+    color: #E6A23C;
+}
+
+/* 【新增】执行日志 tooltip 样式 */
+::v-deep .log-tooltip-content {
+  max-width: 400px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+::v-deep .log-tooltip-content .log-item {
+  margin-bottom: 8px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+::v-deep .log-tooltip-content .log-item:last-child {
+  margin-bottom: 0;
+}
+
+::v-deep .log-tooltip-content .log-time {
+  color: #909399;
+  font-size: 12px;
+  margin-right: 6px;
+}
+
+::v-deep .log-tooltip-content .log-text {
+  color: #606266;
+  font-size: 13px;
 }
 </style>
