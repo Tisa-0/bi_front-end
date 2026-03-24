@@ -1,6 +1,7 @@
 import Vue from 'vue'
 import Vuex from 'vuex'
 import router from '../router'
+import { getModuleList } from '@/api/modules'
 
 Vue.use(Vuex)
 
@@ -25,7 +26,11 @@ export default new Vuex.Store({
       localStorage.setItem('userInfo', JSON.stringify(userInfo))
     },
     SET_MODULES(state, modules) {
-      state.modules = modules
+      state.modules = (modules || []).map(m => ({
+        code: m.moduleCode,
+        label: m.moduleName,
+        ...m
+      }))
     },
     SET_CURRENT_MODULE(state, moduleCode) {
       state.currentModule = moduleCode
@@ -64,8 +69,8 @@ export default new Vuex.Store({
         commit('SET_TOKEN', userInfo.token)
         commit('SET_USER_INFO', userInfo)
         commit('SET_MODULES', userInfo.modules || [])
-        // 每次登录后，默认使用模块A
-        commit('SET_CURRENT_MODULE', 'A')
+        // 每次登录后，默认使用模块 bi_workstation
+        commit('SET_CURRENT_MODULE', 'bi_workstation')
         resolve()
       })
     },
@@ -74,6 +79,21 @@ export default new Vuex.Store({
         commit('CLEAR_USER')
         router.push('/login')
         resolve()
+      })
+    },
+    // 更新模块列表
+    updateModules({ commit }) {
+      return new Promise((resolve, reject) => {
+        getModuleList().then(res => {
+          if (res.code === 200) {
+            commit('SET_MODULES', res.data || [])
+            resolve(res.data)
+          } else {
+            reject(new Error(res.message || '获取模块列表失败'))
+          }
+        }).catch(err => {
+          reject(err)
+        })
       })
     }
   },
@@ -85,6 +105,20 @@ export default new Vuex.Store({
     menuList: state => state.menuList,
     // 租户相关getters
     tenantList: state => state.tenantList,
-    currentTenantId: state => state.currentTenantId
+    currentTenantId: state => state.currentTenantId,
+    // 判断当前模块是否是多租户模块
+    isCurrentModuleMultiTenant: state => {
+      const currentModule = state.modules.find(m => m.moduleCode === state.currentModule)
+      return currentModule && currentModule.multiTenant === 1
+    },
+    // 根据模块编码判断是否是多租户模块
+    isModuleMultiTenant: state => moduleCode => {
+      const module = state.modules.find(m => m.moduleCode === moduleCode)
+      return module && module.multiTenant === 1
+    },
+    // 获取模块信息
+    getModuleByCode: state => moduleCode => {
+      return state.modules.find(m => m.moduleCode === moduleCode)
+    }
   }
 })

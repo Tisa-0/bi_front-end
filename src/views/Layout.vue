@@ -267,24 +267,19 @@ export default {
             isCollapse: false,
             currentModule: '',
             tenantLoading: false,
-            tenantList: [],
-            modules: [
-                {
-                    code: 'A',
-                    label: 'BI工作台'
-                },
-                {
-                    code: 'B',
-                    label: '灵活查询中心'
-                },
-                {
-                    code: 'C',
-                    label: '产品智能定制'
-                }
-            ]
+            tenantList: []
         }
     },
     computed: {
+        // 从 store 获取模块列表
+        modules() {
+            const storeModules = this.$store.getters.modules || []
+            return storeModules.map(m => ({
+                code: m.moduleCode,
+                label: m.moduleName,
+                multiTenant: m.multiTenant
+            }))
+        },
         userInfo() {
             return this.$store.getters.userInfo
         },
@@ -372,8 +367,8 @@ export default {
                 if (modules.length > 0) {
                     currentModule = modules[0]
                 } else {
-                    // 使用默认模块A
-                    currentModule = 'A'
+                    // 使用默认模块 bi_workstation
+                    currentModule = 'bi_workstation'
                 }
 
                 // 保存到store
@@ -401,8 +396,8 @@ export default {
                 const userInfo = this.$store.getters.userInfo || {}
                 const userId = userInfo.userId
                 const moduleCode = this.currentModule
-                // 模块C需要传递租户ID
-                const tenantId = moduleCode === 'C' ? this.currentTenantId : null
+                // 模块 bi_wx_product 需要传递租户ID
+                const tenantId = moduleCode === 'bi_wx_product' ? this.currentTenantId : null
 
                 console.log('loadMenus - params:', { userId, moduleCode, tenantId })
 
@@ -411,9 +406,9 @@ export default {
                     return
                 }
 
-                // 模块C且没有选择租户时，不加载菜单
-                if (moduleCode === 'C' && !tenantId) {
-                    console.warn('loadMenus - module C without tenantId, skip loading menus')
+                // 模块 bi_wx_product 且没有选择租户时，不加载菜单
+                if (moduleCode === 'bi_wx_product' && !tenantId) {
+                    console.warn('loadMenus - module bi_wx_product without tenantId, skip loading menus')
                     this.$store.commit('SET_MENU_LIST', [])
                     return
                 }
@@ -506,14 +501,14 @@ export default {
         },
         // 跳转到租户设计模块
         goToTenantDesign() {
-            // 切换到产品智能定制模块C
-            this.$store.commit('SET_CURRENT_MODULE', 'C')
+            // 切换到产品智能定制模块 bi_wx_product
+            this.$store.commit('SET_CURRENT_MODULE', 'bi_wx_product')
             this.$router.push({ path: '/tenant-design/home' })
         },
         // 返回工作台
         goToDashboard() {
-            // 返回工作台时，切换回模块A
-            this.$store.commit('SET_CURRENT_MODULE', 'A')
+            // 返回工作台时，切换回模块 bi_workstation
+            this.$store.commit('SET_CURRENT_MODULE', 'bi_workstation')
             this.$router.push({ path: '/dashboard' })
         },
         handleLogout() {

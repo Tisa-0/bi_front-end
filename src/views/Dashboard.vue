@@ -213,9 +213,9 @@ export default {
     },
     getModuleName(code) {
       const moduleMap = {
-        'A': 'BI工作台',
+        'bi_workstation': 'BI工作台',
         'B': '灵活查询中心',
-        'C': '产品智能定制'
+        'bi_wx_product': '产品智能定制'
       }
       return moduleMap[code] || code
     },

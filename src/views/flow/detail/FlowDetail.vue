@@ -338,6 +338,7 @@ export default {
         case '待处理': return 'warning'
         case '已完成': return 'success'
         case '未执行': return 'info'
+        case '已跳过': return 'warning'
         default: return ''
       }
     },
@@ -347,7 +348,8 @@ export default {
         'node-item': true,
         'node-pending': node.status === '待处理',
         'node-completed': node.status === '已完成',
-        'node-unexecuted': node.status === '未执行'
+        'node-unexecuted': node.status === '未执行',
+        'node-skipped': node.status === '已跳过'
       }
     },
 
@@ -523,6 +525,17 @@ export default {
 }
 
 .node-unexecuted .node-info {
+  border-color: #d3d3d3;
+  background: #f8f8f8;
+}
+
+/* 已跳过节点样式 */
+.node-skipped .node-icon {
+  border-color: #909399;
+  color: #909399;
+}
+
+.node-skipped .node-info {
   border-color: #d3d3d3;
   background: #f8f8f8;
 }

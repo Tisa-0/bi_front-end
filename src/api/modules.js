@@ -24,6 +24,50 @@ export function getModuleList() {
     method: 'get'
   })
 }
+export function getModuleListEnabled() {
+  return request({
+    url: '/module/listEnabled',
+    method: 'get'
+  })
+}
+export function getModuleById(id) {
+  return request({
+    url: `/module/${id}`,
+    method: 'get'
+  })
+}
+export function getModuleByCode(moduleCode) {
+  return request({
+    url: `/module/code/${moduleCode}`,
+    method: 'get'
+  })
+}
+export function saveModule(data) {
+  return request({
+    url: '/module',
+    method: 'post',
+    data
+  })
+}
+export function updateModule(data) {
+  return request({
+    url: '/module',
+    method: 'put',
+    data
+  })
+}
+export function deleteModule(id) {
+  return request({
+    url: `/module/${id}`,
+    method: 'delete'
+  })
+}
+export function isMultiTenant(moduleCode) {
+  return request({
+    url: `/module/isMultiTenant/${moduleCode}`,
+    method: 'get'
+  })
+}
 export function getMenuList(params) {
   return request({
     url: '/menu/list',
@@ -379,6 +423,20 @@ export function bindUserRoles(userId, data) {
     data
   })
 }
+export function getUserOrgAuth(userId, params) {
+  return request({
+    url: `/user/${userId}/org-auth`,
+    method: 'get',
+    params
+  })
+}
+export function bindUserOrgAuth(userId, data) {
+  return request({
+    url: `/user/${userId}/org-auth`,
+    method: 'post',
+    data
+  })
+}
 
 export function getTenantList(params) {
   return request({
@@ -489,5 +547,41 @@ export function unbindAllUserAssets(params) {
     url: '/user/asset/unbindAll',
     method: 'delete',
     params
+  })
+}
+
+// 银行机构树
+export function getBankOrgTree() {
+  return request({
+    url: '/bank-org/tree',
+    method: 'get'
+  })
+}
+
+export function getBankOrgPath(id) {
+  return request({
+    url: `/bank-org/path/${id}`,
+    method: 'get'
+  })
+}
+
+export function getBankOrgParent(id) {
+  return request({
+    url: `/bank-org/parent/${id}`,
+    method: 'get'
+  })
+}
+
+export function getBankOrgChildren(id) {
+  return request({
+    url: `/bank-org/children/${id}`,
+    method: 'get'
+  })
+}
+
+export function getBankOrgDescendants(id) {
+  return request({
+    url: `/bank-org/descendants/${id}`,
+    method: 'get'
   })
 }

@@ -316,7 +316,7 @@
 
 <script>
 import { v4 as uuidv4 } from 'uuid'
-import { listFlowDefinition, saveFlowDefinition, updateFlowDefinition, getFlowDefinitionDetail, getFlowTemplateParams, saveFlowTemplateParams } from '@/api/flow'
+import { listFlowDefinition, saveFlowDefinition, updateFlowDefinition, getFlowDefinitionDetail, getFlowTemplateParams, saveFlowTemplateParams, checkFlowCode } from '@/api/flow'
 import { getUserList } from '@/api'
 import { getModuleList, getRoleList } from '@/api/modules'
 
@@ -1067,6 +1067,19 @@ export default {
 
       if (!this.flowCode || !this.flowCode.trim()) {
         this.$message.error('请输入流程编码')
+        return
+      }
+
+      // 校验流程编码唯一性
+      try {
+        const checkRes = await checkFlowCode(this.flowCode.trim(), this.currentFlowId || null)
+        if (checkRes.data === true) {
+          this.$message.error('流程编码已存在，请使用其他编码')
+          return
+        }
+      } catch (error) {
+        console.error('编码校验失败', error)
+        this.$message.error('编码校验失败，请重试')
         return
       }
 

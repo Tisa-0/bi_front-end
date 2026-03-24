@@ -43,13 +43,6 @@
         <el-table-column prop="id" label="ID" width="80"></el-table-column>
         <el-table-column prop="tenantName" label="租户名称" min-width="150"></el-table-column>
         <el-table-column prop="tenantCode" label="租户编码" min-width="150"></el-table-column>
-        <el-table-column prop="moduleCode" label="所属模块" width="120">
-          <template slot-scope="scope">
-            <span class="module-tag" :class="'module-' + scope.row.moduleCode">
-              {{ getModuleName(scope.row.moduleCode) }}
-            </span>
-          </template>
-        </el-table-column>
         <el-table-column prop="status" label="状态" width="100">
           <template slot-scope="scope">
             <span
@@ -123,13 +116,6 @@
             :disabled="dialogType === 'edit'"
           ></el-input>
         </el-form-item>
-        <el-form-item label="所属模块" prop="moduleCode">
-          <el-select v-model="form.moduleCode" placeholder="请选择所属模块" style="width: 100%">
-            <el-option label="BI工作台" value="A"></el-option>
-            <el-option label="灵活查询中心" value="B"></el-option>
-            <el-option label="产品智能定制" value="C"></el-option>
-          </el-select>
-        </el-form-item>
         <el-form-item label="状态" prop="status">
           <el-radio-group v-model="form.status">
             <el-radio :label="1">
@@ -179,7 +165,6 @@ export default {
         id: null,
         tenantName: '',
         tenantCode: '',
-        moduleCode: 'C',
         status: 1
       },
       rules: {
@@ -188,9 +173,6 @@ export default {
         ],
         tenantCode: [
           { required: true, message: '请输入租户编码', trigger: 'blur' }
-        ],
-        moduleCode: [
-          { required: true, message: '请选择所属模块', trigger: 'change' }
         ]
       }
     }
@@ -240,7 +222,6 @@ export default {
         id: null,
         tenantName: '',
         tenantCode: '',
-        moduleCode: 'C',
         status: 1
       }
       this.dialogVisible = true
@@ -252,7 +233,6 @@ export default {
         id: row.id,
         tenantName: row.tenantName,
         tenantCode: row.tenantCode,
-        moduleCode: row.moduleCode,
         status: row.status
       }
       this.dialogVisible = true
@@ -296,14 +276,6 @@ export default {
     },
     handleDialogClosed() {
       this.$refs.form.resetFields()
-    },
-    getModuleName(moduleCode) {
-      const moduleMap = {
-        A: 'BI工作台',
-        B: '灵活查询中心',
-        C: '产品智能定制'
-      }
-      return moduleMap[moduleCode] || moduleCode
     }
   }
 }
@@ -389,28 +361,6 @@ export default {
 .status-tag--inactive {
   background: #ffebee;
   color: #f56c6c;
-}
-
-.module-tag {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-}
-
-.module-tag.module-A {
-  background: #e3f2fd;
-  color: #1976d2;
-}
-
-.module-tag.module-B {
-  background: #fff3e0;
-  color: #f57c00;
-}
-
-.module-tag.module-C {
-  background: #f3e5f5;
-  color: #7b1fa2;
 }
 
 .radio-label {

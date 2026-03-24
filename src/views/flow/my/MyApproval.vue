@@ -10,14 +10,15 @@
                 <div class="filter-controls">
                     <el-select v-model="filterModuleCode" placeholder="选择模块" clearable style="width: 150px; margin-right: 10px;"
                         @change="handleModuleChange">
-                        <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName" :value="mod.moduleCode"></el-option>
+                        <el-option v-for="mod in moduleList" :key="mod.code || mod.moduleCode" :label="mod.label || mod.moduleName" :value="mod.code || mod.moduleCode"></el-option>
                     </el-select>
                     <el-select v-model="filterFlowId" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
                         @change="loadMyApproval">
                         <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.id"></el-option>
                     </el-select>
+                    <!-- 多租户模块显示租户选择器 -->
                     <el-select v-model="filterTenantId" placeholder="选择租户" clearable style="width: 150px;"
-                        v-if="filterModuleCode === 'C'" @change="loadMyApproval">
+                        v-if="isMultiTenantModule" @change="loadMyApproval">
                         <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
                     </el-select>
                 </div>
@@ -145,16 +146,16 @@
 
         <!-- 审批弹窗 -->
         <el-dialog :title="approveForm.action === 'approve' ? '审批通过' : '审批驳回'" :visible.sync="dialogVisible"
-            width="450px" class="modern-dialog" :close-on-click-modal="false">
+            width="500px" class="modern-dialog" :close-on-click-modal="false">
             <el-form :model="approveForm" label-width="80px" class="modern-form">
                 <!-- 【新增】配置了业务执行模块时的提示 -->
                 <el-alert v-if="approveForm.action === 'approve' && hasExecuteModules" 
-                    title="该节点配置了业务执行模块，审批后需等待模块执行完成"
+                    title="该节点配置了业务执行模块，审批通过后状态将变为「业务执行中」，需等待调用 /flow/callback/complete 接口后才会变为「已完成」"
                     type="info" :closable="false" show-icon style="margin-bottom: 15px;">
                 </el-alert>
                 <el-form-item label="审批意见">
                     <el-input type="textarea" v-model="approveForm.comment" rows="4"
-                        placeholder="请输入审批意见（必填）"></el-input>
+                        placeholder="请输入审批意见（可选）"></el-input>
                 </el-form-item>
             </el-form>
             <span slot="footer" class="dialog-footer">
@@ -234,6 +235,11 @@ export default {
         }
     },
     computed: {
+        // 判断当前选择的模块是否是多租户模块
+        isMultiTenantModule() {
+            const currentModule = this.moduleList.find(m => (m.code || m.moduleCode) === this.filterModuleCode)
+            return currentModule && currentModule.multiTenant === 1
+        },
         // 根据Tab返回空状态描述
         getEmptyDescription() {
             const descriptions = {
@@ -259,7 +265,8 @@ export default {
                 1: '已通过',
                 2: '已驳回',
                 3: '业务执行中',
-                4: '逻辑处理失败'
+                4: '逻辑处理失败',
+                5: '已跳过'
             }
             return statusMap[status] || '未知'
         },
@@ -293,6 +300,10 @@ export default {
             // 重置流程和租户筛选
             this.filterFlowId = null
             this.filterTenantId = null
+            // 如果切换到多租户模块，加载租户列表
+            if (this.isMultiTenantModule) {
+                this.loadTenantList()
+            }
             this.pagination.pageNum = 1
             this.loadMyApproval()
         },
@@ -309,7 +320,15 @@ export default {
         async loadModuleList() {
             try {
                 const res = await getModuleList()
-                this.moduleList = res.data || []
+                const modules = res.data || []
+                // 转换模块数据格式，兼容后端返回格式和前端期望格式
+                this.moduleList = modules.map(m => ({
+                    code: m.moduleCode || m.code,
+                    label: m.moduleName || m.label,
+                    moduleCode: m.moduleCode || m.code,
+                    moduleName: m.moduleName || m.label,
+                    multiTenant: m.multiTenant
+                }))
             } catch (error) {
                 console.error('加载模块列表失败', error)
             }
@@ -387,11 +406,6 @@ export default {
         },
 
         async submitApprove() {
-            if (!this.approveForm.comment || !this.approveForm.comment.trim()) {
-                this.$message.error('请输入审批意见')
-                return
-            }
-            
             this.submitLoading = true
             try {
                 const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1

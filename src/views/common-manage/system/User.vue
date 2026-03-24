@@ -37,11 +37,13 @@
                     </template>
                 </el-table-column>
                 <el-table-column prop="createTime" label="创建时间" min-width="180"></el-table-column>
-                <el-table-column label="操作" width="340" fixed="right">
+                <el-table-column label="操作" width="430" fixed="right">
                     <template slot-scope="scope">
                         <div class="table-actions">
                             <el-button size="mini" type="text" icon="el-icon-edit"
                                 @click="handleEdit(scope.row)">编辑</el-button>
+                            <el-button size="mini" type="text" icon="el-icon-office-building"
+                                @click="handleBindOrg(scope.row)">授权机构</el-button>
                             <el-button size="mini" type="text" icon="el-icon-s-tools"
                                 @click="handleManageAsset(scope.row)">资产管理</el-button>
                             <el-button size="mini" type="text" icon="el-icon-key"
@@ -99,11 +101,11 @@
                 <el-form-item label="选择模块">
                     <el-select v-model="roleDialogModuleCode" placeholder="请选择模块" style="width: 100%"
                         @change="handleRoleModuleChange">
-                        <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
+                        <el-option v-for="item in orgDialogModules" :key="item.code" :label="item.label" :value="item.code"></el-option>
                     </el-select>
                 </el-form-item>
-                <!-- 模块C时显示租户下拉框 -->
-                <el-form-item label="选择租户" v-if="roleDialogModuleCode === 'C'">
+                <!-- 多租户模块需选择租户 -->
+                <el-form-item label="选择租户" v-if="roleDialogNeedSelectTenant">
                     <el-select v-model="roleDialogTenantId" placeholder="请选择租户" style="width: 100%"
                         @change="handleRoleTenantChange">
                         <el-option v-for="tenant in roleDialogTenantList" :key="tenant.tenantCode"
@@ -140,9 +142,9 @@
                     <span class="module-label">选择模块：</span>
                     <el-select v-model="currentAssetModule" placeholder="选择模块" style="width: 150px;"
                         @change="handleModuleChange">
-                        <el-option label="BI工作台" value="A"></el-option>
+                        <el-option label="BI工作台" value="bi_workstation"></el-option>
                         <el-option label="灵活查询中心" value="B"></el-option>
-                        <el-option label="产品智能定制" value="C"></el-option>
+                        <el-option label="产品智能定制" value="bi_wx_product"></el-option>
                     </el-select>
                 </div>
             </div>
@@ -199,11 +201,72 @@
                 <p>该模块下暂无可用资产</p>
             </div>
         </el-dialog>
+
+        <!-- 授权机构弹窗 -->
+        <el-dialog title="授权机构" :visible.sync="orgDialogVisible" width="720px" class="modern-dialog"
+            :close-on-click-modal="false" @closed="handleOrgDialogClosed">
+            <div class="role-info">
+                <i class="el-icon-info"></i>
+                当前授权机构：
+                <span class="count">{{ selectedOrgNode ? selectedOrgNode.name : '未选择' }}</span>
+            </div>
+
+            <el-form label-width="90px">
+                <el-form-item label="选择模块">
+                    <el-select v-model="orgDialogModuleCode" placeholder="请选择模块" style="width: 100%;"
+                        @change="handleOrgModuleChange">
+                        <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="选择租户" v-if="needSelectTenant">
+                    <el-select v-model="orgDialogTenantCode" placeholder="请选择租户" style="width: 100%;"
+                        @change="handleOrgTenantChange">
+                        <el-option v-for="tenant in orgDialogTenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
+                            :value="tenant.tenantCode"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="授权机构">
+                    <el-tree ref="orgSelectTree" :data="orgTreeData" node-key="id" :props="orgTreeProps"
+                        :highlight-current="true" :expand-on-click-node="false" :default-expand-all="true"
+                        @node-click="handleOrgNodeClick" class="org-select-tree">
+                        <span slot-scope="{ data }" class="tree-node">
+                            <span>{{ data.name }}</span>
+                            <span class="tree-node-level">L{{ data.level }}</span>
+                        </span>
+                    </el-tree>
+                </el-form-item>
+            </el-form>
+
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="orgDialogVisible = false" class="cancel-btn">取 消</el-button>
+                <el-button type="primary" @click="handleBindOrgSubmit" :loading="orgLoading" class="submit-btn">
+                    {{ orgLoading ? '提交中...' : '确 定' }}
+                </el-button>
+            </span>
+        </el-dialog>
     </div>
 </template>
 
 <script>
-import { getUserList, addUser, updateUser, deleteUser, getRoleList, getUserRoles, bindUserRoles, getUserAssetList, getAvailableAssets, bindUserAsset, unbindUserAsset, getUserBoundAssetIds, getTenantList } from '@/api/modules'
+import {
+    getUserList,
+    addUser,
+    updateUser,
+    deleteUser,
+    getRoleList,
+    getUserRoles,
+    bindUserRoles,
+    getUserAssetList,
+    getAvailableAssets,
+    bindUserAsset,
+    unbindUserAsset,
+    getUserBoundAssetIds,
+    getTenantList,
+    getUserOrgAuth,
+    bindUserOrgAuth,
+    getBankOrgTree,
+    getModuleListEnabled
+} from '@/api/modules'
 export default {
     name: 'UserManagement',
     data() {
@@ -256,7 +319,7 @@ export default {
             roleLoading: false,
             currentUserId: null,
             // 绑定角色弹窗内的变量
-            roleDialogModuleCode: 'A',
+            roleDialogModuleCode: 'bi_workstation',
             roleDialogTenantId: null,
             roleDialogTenantList: [],
             roleDialogRoles: [],
@@ -265,14 +328,25 @@ export default {
             assetDialogVisible: false,
             assetDialogTitle: '',
             currentAssetUser: null,
-            currentAssetModule: 'A',
+            currentAssetModule: 'bi_workstation',
             // 已绑定资产列表
             boundAssetList: [],
             boundAssetLoading: false,
             // 可选资产列表
             availableAssetList: [],
             availableAssetLoading: false,
-            selectedAvailableAssets: []
+            selectedAvailableAssets: [],
+            // 授权机构弹窗
+            orgDialogVisible: false,
+            orgLoading: false,
+            currentOrgUserId: null,
+            orgDialogModuleCode: 'bi_workstation',
+            orgDialogTenantCode: null,
+            orgDialogTenantList: [],
+            orgDialogModules: [],
+            orgTreeData: [],
+            orgTreeProps: { label: 'name', children: 'children' },
+            selectedOrgNode: null
         }
     },
     computed: {
@@ -282,28 +356,42 @@ export default {
         modules() {
             const storeModules = this.$store.getters.modules
             return (storeModules && storeModules.length > 0) ? storeModules : [
-                { code: 'A', label: 'BI工作台' },
+                { code: 'bi_workstation', label: 'BI工作台' },
                 { code: 'B', label: '灵活查询中心' },
-                { code: 'C', label: '产品智能定制' }
+                { code: 'bi_wx_product', label: '产品智能定制' }
             ]
+        },
+        needSelectTenant() {
+            const current = (this.orgDialogModules || []).find(item => item.code === this.orgDialogModuleCode)
+            return !!(current && current.multiTenant === 1)
+        },
+        /** 绑定角色弹窗：当前选中模块是否多租户（与模块管理数据一致） */
+        roleDialogNeedSelectTenant() {
+            const current = (this.orgDialogModules || []).find(item => item.code === this.roleDialogModuleCode)
+            return !!(current && current.multiTenant === 1)
         }
     },
     mounted() {
         this.loadData()
     },
     watch: {
-        roleDialogVisible(val) {
-            // 弹窗打开时初始化
-            if (val) {
-                this.roleDialogModuleCode = 'A'
-                this.roleDialogTenantId = null
-                this.roleDialogTenantList = []
-                this.roleDialogRoles = []
-                this.selectedRoles = []
-                // 加载角色和用户已绑定的角色
-                this.loadRoleDialogRoles()
-                this.loadUserBoundRoles()
+        async roleDialogVisible(val) {
+            if (!val) return
+            // 从模块管理接口拉取已启用模块，供下拉框使用（与授权机构弹窗同源）
+            await this.loadOrgModules()
+            const preferred = this.orgDialogModules.find(item => item.code === 'bi_workstation')
+            this.roleDialogModuleCode = preferred
+                ? preferred.code
+                : (this.orgDialogModules[0] && this.orgDialogModules[0].code) || ''
+            this.roleDialogTenantId = null
+            this.roleDialogTenantList = []
+            this.roleDialogRoles = []
+            this.selectedRoles = []
+            if (this.roleDialogNeedSelectTenant) {
+                await this.loadRoleDialogTenants()
             }
+            this.loadRoleDialogRoles()
+            this.loadUserBoundRoles()
         }
     },
     methods: {
@@ -320,9 +408,9 @@ export default {
                 this.tableLoading = false
             })
         },
-        // 加载模块C的租户列表
+        // 加载租户列表（所有多租户模块共用同一套租户）
         loadRoleDialogTenants() {
-            return getTenantList({ moduleCode: 'C' }).then(res => {
+            return getTenantList({}).then(res => {
                 this.roleDialogTenantList = res.data || []
                 if (this.roleDialogTenantList.length > 0) {
                     this.roleDialogTenantId = this.roleDialogTenantList[0].tenantCode
@@ -333,17 +421,22 @@ export default {
         },
         // 根据模块加载角色列表
         loadRoleDialogRoles() {
-            if (this.roleDialogModuleCode === 'C') {
-                // 模块C需要先选择租户
+            if (!this.roleDialogModuleCode) {
+                this.roleDialogRoles = []
+                return
+            }
+            if (this.roleDialogNeedSelectTenant) {
                 if (this.roleDialogTenantId) {
-                    getRoleList({ moduleCode: 'C', tenantCode: this.roleDialogTenantId }).then(res => {
+                    getRoleList({
+                        moduleCode: this.roleDialogModuleCode,
+                        tenantCode: this.roleDialogTenantId
+                    }).then(res => {
                         this.roleDialogRoles = res.data.records || []
                     })
                 } else {
                     this.roleDialogRoles = []
                 }
             } else {
-                // 其他模块直接加载
                 getRoleList({ moduleCode: this.roleDialogModuleCode }).then(res => {
                     this.roleDialogRoles = res.data.records || []
                 })
@@ -351,8 +444,7 @@ export default {
         },
         // 绑定角色弹窗中模块切换
         handleRoleModuleChange() {
-            if (this.roleDialogModuleCode === 'C') {
-                // 加载租户列表
+            if (this.roleDialogNeedSelectTenant) {
                 this.loadRoleDialogTenants().then(() => {
                     this.loadRoleDialogRoles()
                     this.loadUserBoundRoles()
@@ -431,21 +523,17 @@ export default {
         handleBindRole(row) {
             this.currentUserId = row.id
             this.roleDialogVisible = true
-
-            // 初始化模块为A
-            this.roleDialogModuleCode = 'A'
-            this.roleDialogTenantId = null
-            this.roleDialogTenantList = []
-            this.roleDialogRoles = []
-            this.selectedRoles = []
         },
         // 加载用户当前已绑定的角色
         loadUserBoundRoles() {
+            if (!this.currentUserId || !this.roleDialogModuleCode) {
+                this.selectedRoles = []
+                return
+            }
             const params = {
                 moduleCode: this.roleDialogModuleCode
             }
-            // 模块C需要传递租户
-            if (this.roleDialogModuleCode === 'C' && this.roleDialogTenantId) {
+            if (this.roleDialogNeedSelectTenant && this.roleDialogTenantId) {
                 params.tenantCode = this.roleDialogTenantId
             }
             getUserRoles(this.currentUserId, params).then(res => {
@@ -453,13 +541,20 @@ export default {
             })
         },
         handleBindRoleSubmit() {
+            if (!this.roleDialogModuleCode) {
+                this.$message.warning('暂无可用模块或请先选择模块')
+                return
+            }
+            if (this.roleDialogNeedSelectTenant && !this.roleDialogTenantId) {
+                this.$message.warning('请先选择租户')
+                return
+            }
             this.roleLoading = true
             const data = {
                 roleIds: this.selectedRoles,
                 moduleCode: this.roleDialogModuleCode
             }
-            // 模块C需要传递租户
-            if (this.roleDialogModuleCode === 'C' && this.roleDialogTenantId) {
+            if (this.roleDialogNeedSelectTenant && this.roleDialogTenantId) {
                 data.tenantCode = this.roleDialogTenantId
             }
             bindUserRoles(this.currentUserId, data).then(() => {
@@ -470,11 +565,124 @@ export default {
             })
         },
         handleRoleDialogClosed() {
-            this.roleDialogModuleCode = 'A'
+            this.roleDialogModuleCode = 'bi_workstation'
             this.roleDialogTenantId = null
             this.roleDialogTenantList = []
             this.roleDialogRoles = []
             this.selectedRoles = []
+        },
+        // ==================== 授权机构相关方法 ====================
+        async handleBindOrg(row) {
+            this.currentOrgUserId = row.id
+            this.orgDialogVisible = true
+            this.orgDialogModuleCode = ''
+            this.orgDialogTenantCode = null
+            this.orgDialogTenantList = []
+            this.orgDialogModules = []
+            this.selectedOrgNode = null
+
+            await this.loadOrgModules()
+            // 默认优先选择 BI工作台，不存在则选择首项
+            const preferred = this.orgDialogModules.find(item => item.code === 'bi_workstation')
+            if (preferred) {
+                this.orgDialogModuleCode = preferred.code
+            } else if (this.orgDialogModules.length > 0) {
+                this.orgDialogModuleCode = this.orgDialogModules[0].code
+            }
+
+            await this.loadOrgTree()
+            if (this.orgDialogModuleCode) {
+                await this.handleOrgModuleChange()
+            }
+        },
+        async loadOrgModules() {
+            const res = await getModuleListEnabled()
+            const list = res.data || []
+            this.orgDialogModules = list.map(item => ({
+                code: item.moduleCode,
+                label: item.moduleName,
+                multiTenant: item.multiTenant
+            }))
+        },
+        async loadOrgTree() {
+            const res = await getBankOrgTree()
+            this.orgTreeData = res.data || []
+        },
+        async handleOrgModuleChange() {
+            this.selectedOrgNode = null
+            if (this.needSelectTenant) {
+                const tenantRes = await getTenantList({})
+                this.orgDialogTenantList = tenantRes.data || []
+                this.orgDialogTenantCode = this.orgDialogTenantList.length > 0 ? this.orgDialogTenantList[0].tenantCode : null
+            } else {
+                this.orgDialogTenantCode = null
+                this.orgDialogTenantList = []
+            }
+            await this.loadCurrentOrgAuth()
+        },
+        async handleOrgTenantChange() {
+            this.selectedOrgNode = null
+            await this.loadCurrentOrgAuth()
+        },
+        async loadCurrentOrgAuth() {
+            if (!this.currentOrgUserId || !this.orgDialogModuleCode) return
+            const params = { moduleCode: this.orgDialogModuleCode }
+            if (this.needSelectTenant && this.orgDialogTenantCode) {
+                params.tenantCode = this.orgDialogTenantCode
+            }
+
+            const res = await getUserOrgAuth(this.currentOrgUserId, params)
+            const currentAuthOrg = res.data
+            if (currentAuthOrg && currentAuthOrg.id) {
+                this.selectedOrgNode = currentAuthOrg
+                this.$nextTick(() => {
+                    if (this.$refs.orgSelectTree) {
+                        this.$refs.orgSelectTree.setCurrentKey(currentAuthOrg.id)
+                    }
+                })
+            } else if (this.$refs.orgSelectTree) {
+                this.$refs.orgSelectTree.setCurrentKey(null)
+            }
+        },
+        handleOrgNodeClick(node) {
+            this.selectedOrgNode = node
+        },
+        async handleBindOrgSubmit() {
+            if (!this.selectedOrgNode || !this.selectedOrgNode.id) {
+                this.$message.warning('请选择授权机构')
+                return
+            }
+            if (this.needSelectTenant && !this.orgDialogTenantCode) {
+                this.$message.warning('请先选择租户')
+                return
+            }
+
+            this.orgLoading = true
+            try {
+                const payload = {
+                    moduleCode: this.orgDialogModuleCode,
+                    orgId: this.selectedOrgNode.id
+                }
+                if (this.needSelectTenant) {
+                    payload.tenantCode = this.orgDialogTenantCode
+                }
+                await bindUserOrgAuth(this.currentOrgUserId, payload)
+                this.$message.success('授权机构保存成功')
+                this.orgDialogVisible = false
+            } finally {
+                this.orgLoading = false
+            }
+        },
+        handleOrgDialogClosed() {
+            this.currentOrgUserId = null
+            this.orgDialogModuleCode = 'bi_workstation'
+            this.orgDialogTenantCode = null
+            this.orgDialogTenantList = []
+            this.orgDialogModules = []
+            this.selectedOrgNode = null
+            if (this.$refs.orgSelectTree) {
+                this.$refs.orgSelectTree.setCurrentKey(null)
+            }
         },
         handleDialogClosed() {
             this.$refs.form.resetFields()
@@ -482,7 +690,7 @@ export default {
         // ==================== 资产管理相关方法 ====================
         handleManageAsset(row) {
             this.currentAssetUser = row
-            this.currentAssetModule = 'A'
+            this.currentAssetModule = 'bi_workstation'
             this.assetDialogTitle = `【${row.username}】的资产管理`
             this.assetDialogVisible = true
             this.selectedAvailableAssets = []
@@ -1017,5 +1225,25 @@ export default {
 /* 操作列按钮间距 */
 .table-actions .el-button+.el-button {
     margin-left: 8px;
+}
+
+.org-select-tree {
+    border: 1px solid #E5E6EB;
+    border-radius: 6px;
+    padding: 8px;
+    max-height: 320px;
+    overflow: auto;
+}
+
+.tree-node {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.tree-node-level {
+    color: #86909C;
+    font-size: 12px;
 }
 </style>

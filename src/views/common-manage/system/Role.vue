@@ -11,9 +11,9 @@
         <el-form-item label="角色名称">
           <el-input v-model="searchForm.roleName" placeholder="请输入角色名称" clearable @keyup.enter.native="handleSearch"></el-input>
         </el-form-item>
-        <!-- 模块C专属：租户选择器 -->
-        <el-form-item label="选择租户" v-if="searchForm.moduleCode === 'C'">
-          <el-select v-model="selectedTenantId" placeholder="请选择租户" clearable @change="handleTenantChange">
+        <!-- 多租户模块专属：租户选择器 -->
+        <el-form-item label="选择租户" v-if="isMultiTenantModule">
+          <el-select v-model="selectedTenantId" placeholder="请选择租户" clearable @change="handleTenantChange" :loading="tenantLoading">
             <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
           </el-select>
         </el-form-item>
@@ -45,6 +45,13 @@
         <el-table-column prop="roleName" label="角色名称" min-width="120"></el-table-column>
         <el-table-column prop="roleCode" label="角色编码" min-width="120"></el-table-column>
         <el-table-column prop="description" label="描述" min-width="150"></el-table-column>
+        <el-table-column prop="orgRelated" label="与机构相关" width="110">
+          <template slot-scope="scope">
+            <el-tag :type="scope.row.orgRelated ? 'success' : 'info'" size="small">
+              {{ scope.row.orgRelated ? '是' : '否' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="createTime" label="创建时间" min-width="180"></el-table-column>
         <el-table-column label="操作" width="450" fixed="right">
           <template slot-scope="scope">
@@ -79,7 +86,7 @@
     <el-dialog 
       :title="dialogTitle" 
       :visible.sync="dialogVisible" 
-      width="500px"
+      width="560px"
       class="modern-dialog"
       :close-on-click-modal="false"
       @closed="handleDialogClosed"
@@ -93,6 +100,10 @@
         </el-form-item>
         <el-form-item label="描述" prop="description">
           <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入描述"></el-input>
+        </el-form-item>
+        <el-form-item label="是否与机构相关" label-width="140px" class="nowrap-form-item-label">
+          <el-switch v-model="form.orgRelated" active-text="是" inactive-text="否"></el-switch>
+          <div class="form-item-tip">开启后，该角色将自动与用户所属机构关联</div>
         </el-form-item>
       </el-form>
       <span slot="footer" class="dialog-footer">
@@ -289,7 +300,8 @@ export default {
         id: null,
         roleName: '',
         roleCode: '',
-        description: ''
+        description: '',
+        orgRelated: false
       },
       rules: {
         roleName: [{ 
@@ -330,7 +342,8 @@ export default {
       },
       selectedMenuIds: [],
       currentRoleId: null,
-      // 租户相关（模块C）
+      // 租户相关（多租户模块）
+      tenantLoading: false,
       tenantList: [],
       selectedTenantId: null,
       currentTenantId: null,
@@ -365,23 +378,32 @@ export default {
       return this.$store.getters.currentModule
     },
     modules() {
-      const storeModules = this.$store.getters.modules
-      const defaultModules = [
-        { code: 'A', label: 'BI工作台' },
-        { code: 'B', label: '灵活查询中心' },
-        { code: 'C', label: '产品智能定制' }
-      ]
+      const storeModules = this.$store.getters.modules || []
       if (!storeModules || storeModules.length === 0) {
-        return defaultModules
+        return []
+      }
+      // 如果storeModules包含moduleCode字段（后端返回格式），转换为前端格式
+      if (typeof storeModules[0] === 'object' && storeModules[0].moduleCode) {
+        return storeModules.map(m => ({
+          code: m.moduleCode,
+          label: m.moduleName,
+          multiTenant: m.multiTenant
+        }))
+      }
+      // 如果storeModules包含code字段（前端格式），直接返回
+      if (typeof storeModules[0] === 'object' && storeModules[0].code) {
+        return storeModules
       }
       // 如果storeModules是字符串数组，转换为对象数组
       if (typeof storeModules[0] === 'string') {
-        return storeModules.map(code => {
-          const found = defaultModules.find(m => m.code === code)
-          return found ? found : { code: code, label: code }
-        })
+        return storeModules.map(code => ({ code: code, label: code }))
       }
       return storeModules
+    },
+    // 判断当前选择的模块是否是多租户模块
+    isMultiTenantModule() {
+      const currentModule = this.modules.find(m => m.code === this.searchForm.moduleCode)
+      return currentModule && currentModule.multiTenant === 1
     }
   },
   watch: {
@@ -396,7 +418,9 @@ export default {
     },
     'searchForm.moduleCode': {
       handler(newModule) {
-        if (newModule === 'C') {
+        // 根据模块的 multiTenant 属性判断是否需要加载租户列表
+        const isMultiTenant = this.modules.find(m => m.code === newModule)?.multiTenant === 1
+        if (isMultiTenant) {
           this.loadTenants()
         } else {
           this.tenantList = []
@@ -406,11 +430,16 @@ export default {
     }
   },
   mounted() {
+    this.refreshModules()
     this.searchForm.moduleCode = this.currentModule
     this.loadTenants()
     this.loadData()
   },
   methods: {
+    // 刷新模块列表
+    refreshModules() {
+      this.$store.dispatch('updateModules')
+    },
     loadData() {
       this.tableLoading = true
       const params = {
@@ -419,8 +448,8 @@ export default {
         roleName: this.searchForm.roleName,
         moduleCode: this.searchForm.moduleCode || this.currentModule
       }
-      // 模块C需要添加租户ID
-      if (params.moduleCode === 'C' && this.selectedTenantId) {
+      // 多租户模块需要添加租户ID
+      if (this.isMultiTenantModule && this.selectedTenantId) {
         params.tenantId = this.selectedTenantId
       }
       getRoleList(params).then(res => {
@@ -433,8 +462,11 @@ export default {
     loadTenants() {
       // 使用搜索表单中选择的模块，而不是全局当前模块
       const moduleCode = this.searchForm.moduleCode || this.currentModule
-      if (moduleCode === 'C') {
-        getTenantList({ moduleCode: 'C' }).then(res => {
+      // 根据模块的 multiTenant 属性判断是否需要加载租户
+      const isMultiTenant = this.modules.find(m => m.code === moduleCode)?.multiTenant === 1
+      if (isMultiTenant) {
+        this.tenantLoading = true
+        getTenantList({ moduleCode: moduleCode }).then(res => {
           this.tenantList = res.data || []
           if (this.tenantList.length > 0) {
             // 保持之前选择的租户，如果不存在则选择第一个
@@ -445,6 +477,8 @@ export default {
           } else {
             this.selectedTenantId = null
           }
+        }).finally(() => {
+          this.tenantLoading = false
         })
       } else {
         this.tenantList = []
@@ -485,9 +519,9 @@ export default {
       this.dialogTitle = '新增角色'
       // 使用搜索表单中选择的模块，而不是全局当前模块
       const moduleCode = this.searchForm.moduleCode || this.currentModule
-      const formData = { id: null, roleName: '', roleCode: '', description: '', moduleCode: moduleCode }
-      // 模块C需要设置租户ID
-      if (moduleCode === 'C') {
+      const formData = { id: null, roleName: '', roleCode: '', description: '', moduleCode: moduleCode, orgRelated: false }
+      // 多租户模块需要设置租户ID
+      if (this.isMultiTenantModule) {
         formData.tenantId = this.selectedTenantId
       }
       this.form = formData
@@ -496,7 +530,7 @@ export default {
     handleEdit(row) {
       this.dialogType = 'edit'
       this.dialogTitle = '编辑角色'
-      this.form = { ...row }
+      this.form = { ...row, orgRelated: row.orgRelated ?? false }
       this.dialogVisible = true
     },
     handleSubmit() {
@@ -505,8 +539,8 @@ export default {
           this.submitLoading = true
           // 使用搜索表单中选择的模块，而不是全局当前模块
           this.form.moduleCode = this.searchForm.moduleCode || this.currentModule
-          // 模块C需要设置租户ID
-          if (this.form.moduleCode === 'C') {
+          // 多租户模块需要设置租户ID
+          if (this.isMultiTenantModule) {
             this.form.tenantId = this.selectedTenantId
           }
           const fn = this.dialogType === 'add' ? addRole : updateRole
@@ -537,8 +571,8 @@ export default {
       this.currentRoleId = row.id
       // 使用搜索表单中的模块编码，确保显示对应模块的菜单
       const moduleCode = this.searchForm.moduleCode || this.currentModule
-      // 模块C使用当前选择的租户ID
-      const tenantId = this.searchForm.moduleCode === 'C' ? this.selectedTenantId : null
+      // 多租户模块使用当前选择的租户ID
+      const tenantId = this.isMultiTenantModule ? this.selectedTenantId : null
       getMenuList({ moduleCode: moduleCode }).then(res => {
         this.menuTreeData = this.buildTree(res.data || [])
       })
@@ -552,8 +586,8 @@ export default {
       const menuIds = this.$refs.menuTree.getCheckedKeys()
       // 使用搜索表单中的模块编码，确保绑定对应模块的菜单
       const moduleCode = this.searchForm.moduleCode || this.currentModule
-      // 模块C使用当前选择的租户ID
-      const tenantId = this.searchForm.moduleCode === 'C' ? this.selectedTenantId : null
+      // 多租户模块使用当前选择的租户ID
+      const tenantId = this.isMultiTenantModule ? this.selectedTenantId : null
       bindRoleMenus(this.currentRoleId, { menuIds, moduleCode: moduleCode }, tenantId).then(() => {
         this.$message.success('绑定成功')
         this.menuDialogVisible = false
@@ -588,8 +622,8 @@ export default {
       this.currentRoleId = row.id
       // 使用局部变量存储模块编码，避免触发 watch
       const moduleCode = this.searchForm.moduleCode || this.$store.getters.currentModule
-      // 模块C使用当前选择的租户ID
-      const tenantId = this.searchForm.moduleCode === 'C' ? this.selectedTenantId : null
+      // 多租户模块使用当前选择的租户ID
+      const tenantId = this.isMultiTenantModule ? this.selectedTenantId : null
       // 直接调用 API，使用局部变量
       getRoleUserList(row.id, moduleCode, tenantId).then(res => {
         this.selectedUserList = res.data || []
@@ -958,6 +992,17 @@ export default {
 .modern-form ::v-deep .el-textarea__inner:focus {
   border-color: #3672E0;
   box-shadow: 0 0 0 2px rgba(54, 114, 224, 0.1);
+}
+
+.form-item-tip {
+  color: #94A3B8;
+  font-size: 12px;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.nowrap-form-item-label ::v-deep .el-form-item__label {
+  white-space: nowrap;
 }
 
 /* 弹窗底部按钮 */

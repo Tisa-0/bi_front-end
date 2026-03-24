@@ -5,15 +5,16 @@
       <div>
         <el-select v-model="filterModuleCode" placeholder="选择模块" clearable style="width: 150px; margin-right: 10px;"
           @change="handleModuleChange">
-          <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
-            :value="mod.moduleCode"></el-option>
+          <el-option v-for="mod in moduleList" :key="mod.code || mod.moduleCode" :label="mod.label || mod.moduleName"
+            :value="mod.code || mod.moduleCode"></el-option>
         </el-select>
         <el-select v-model="filterFlowId" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
           @change="loadPendingList">
           <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.id"></el-option>
         </el-select>
+        <!-- 多租户模块显示租户选择器 -->
         <el-select v-model="filterTenantId" placeholder="选择租户" clearable style="width: 150px; margin-right: 10px;"
-          v-if="filterModuleCode === 'C'" @change="loadPendingList">
+          v-if="isMultiTenantModule" @change="loadPendingList">
           <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
         </el-select>
         <el-button type="primary" icon="el-icon-plus" @click="openStartFlowDialog">发起流程</el-button>
@@ -205,6 +206,11 @@ export default {
     }
   },
   computed: {
+    // 判断当前选择的模块是否是多租户模块
+    isMultiTenantModule() {
+      const currentModule = this.moduleList.find(m => (m.code || m.moduleCode) === this.filterModuleCode)
+      return currentModule && currentModule.multiTenant === 1
+    },
     hasRequiredParams() {
       return this.flowParams.some(p => p.required === 1)
     },
@@ -258,6 +264,10 @@ export default {
       // 重置流程和租户筛选
       this.filterFlowId = null
       this.filterTenantId = null
+      // 如果切换到多租户模块，加载租户列表
+      if (this.isMultiTenantModule) {
+        this.loadTenantList()
+      }
       // 重新加载待办列表
       this.loadPendingList()
     },
@@ -274,7 +284,15 @@ export default {
     async loadModuleList() {
       try {
         const res = await getModuleList()
-        this.moduleList = res.data || []
+        const modules = res.data || []
+        // 转换模块数据格式，兼容后端返回格式和前端期望格式
+        this.moduleList = modules.map(m => ({
+          code: m.moduleCode || m.code,
+          label: m.moduleName || m.label,
+          moduleCode: m.moduleCode || m.code,
+          moduleName: m.moduleName || m.label,
+          multiTenant: m.multiTenant
+        }))
       } catch (error) {
         console.error('加载模块列表失败', error)
       }
@@ -363,7 +381,7 @@ export default {
         if (flowData && flowData.nodes) {
           for (const node of flowData.nodes) {
             // 如果是审批节点且处理人类型为角色，且是产品智能定制模块
-            if (node.nodeType === 'approve' && node.handlerType === 'role' && node.moduleCode === 'C') {
+            if (node.nodeType === 'approve' && node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
               return true
             }
           }

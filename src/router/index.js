@@ -82,12 +82,12 @@ export const constantRoutes = [
       }
     ]
   },
-  // 系统管理 - 用户管理
+  // 权限管理
   {
     path: '/system',
     component: Layout,
     redirect: '/system/user',
-    meta: { title: '系统管理', icon: 'system' },
+    meta: { title: '权限管理', icon: 'system' },
     children: [
       {
         path: 'user',
@@ -100,22 +100,22 @@ export const constantRoutes = [
         name: 'Role',
         component: () => import('@/views/common-manage/system/Role'),
         meta: { title: '角色管理', icon: 'role' }
-      },
-      {
-        path: 'tenant',
-        name: 'Tenant',
-        component: () => import('@/views/common-manage/system/Tenant'),
-        meta: { title: '租户管理', icon: 'office-building' }
       }
     ]
   },
-  // 模块管理
+  // 系统管理
   {
     path: '/module',
     component: Layout,
-    redirect: '/module/menu',
-    meta: { title: '模块管理', icon: 'module' },
+    redirect: '/module/manage',
+    meta: { title: '系统管理', icon: 'module' },
     children: [
+      {
+        path: 'manage',
+        name: 'ModuleManage',
+        component: () => import('@/views/common-manage/module/Module'),
+        meta: { title: '模块管理', icon: 's-grid' }
+      },
       {
         path: 'menu',
         name: 'Menu',
@@ -127,7 +127,19 @@ export const constantRoutes = [
         name: 'Api',
         component: () => import('@/views/common-manage/module/Api'),
         meta: { title: '接口管理', icon: 'api' }
-      }
+      },
+      {
+        path: 'tenant',
+        name: 'Tenant',
+        component: () => import('@/views/common-manage/system/Tenant'),
+        meta: { title: '租户管理', icon: 'api' }
+      },
+      {
+        path: 'bank-org',
+        name: 'BankOrgTree',
+        component: () => import('@/views/common-manage/module/BankOrgTree'),
+        meta: { title: '银行机构树', icon: 'menu' }
+      },
     ]
   },
   // 租户设计模块（产品智能定制）

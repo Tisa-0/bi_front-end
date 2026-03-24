@@ -20,6 +20,12 @@
             <el-option label="DELETE" value="DELETE"></el-option>
           </el-select>
         </el-form-item>
+        <!-- 多租户模块专属：租户选择器 -->
+        <el-form-item label="选择租户" v-if="isMultiTenantModule">
+          <el-select v-model="selectedTenantId" placeholder="请选择租户" clearable @change="handleTenantChange" :loading="tenantLoading">
+            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="el-icon-search" @click="handleSearch" class="search-btn">搜索</el-button>
           <el-button icon="el-icon-refresh" @click="handleReset" class="reset-btn">重置</el-button>
@@ -128,7 +134,7 @@
 </template>
 
 <script>
-import { getApiList, addApi, updateApi, deleteApi } from '@/api/modules'
+import { getApiList, addApi, updateApi, deleteApi, getTenantList } from '@/api/modules'
 export default {
   name: 'ApiManagement',
   data() {
@@ -147,6 +153,10 @@ export default {
       dialogType: 'add',
       dialogTitle: '新增接口',
       submitLoading: false,
+      // 租户相关（多租户模块）
+      tenantLoading: false,
+      tenantList: [],
+      selectedTenantId: null,
       form: {
         id: null,
         apiPath: '',
@@ -194,10 +204,15 @@ export default {
     modules() {
       const storeModules = this.$store.getters.modules
       return (storeModules && storeModules.length > 0) ? storeModules : [
-        { code: 'A', label: 'BI工作台' },
+        { code: 'bi_workstation', label: 'BI工作台' },
         { code: 'B', label: '灵活查询中心' },
-        { code: 'C', label: '产品智能定制' }
+        { code: 'bi_wx_product', label: '产品智能定制' }
       ]
+    },
+    // 判断当前选择的模块是否是多租户模块
+    isMultiTenantModule() {
+      const currentModule = this.modules.find(m => m.code === this.searchForm.moduleCode)
+      return currentModule && currentModule.multiTenant === 1
     }
   },
   mounted() {
@@ -208,23 +223,62 @@ export default {
     currentModule() {
       this.pageNum = 1
       this.loadData()
+    },
+    'searchForm.moduleCode': {
+      handler(newModule) {
+        // 根据模块的 multiTenant 属性判断是否需要加载租户列表
+        const isMultiTenant = this.modules.find(m => m.code === newModule)?.multiTenant === 1
+        if (isMultiTenant) {
+          this.loadTenants()
+        } else {
+          this.tenantList = []
+          this.selectedTenantId = null
+        }
+      }
     }
   },
   methods: {
     loadData() {
       this.tableLoading = true
-      getApiList({
+      const params = {
         pageNum: this.pageNum,
         pageSize: this.pageSize,
         moduleCode: this.searchForm.moduleCode || this.currentModule,
         apiPath: this.searchForm.apiPath,
         requestMethod: this.searchForm.requestMethod
-      }).then(res => {
+      }
+      // 多租户模块需要添加租户ID
+      if (this.isMultiTenantModule && this.selectedTenantId) {
+        params.tenantId = this.selectedTenantId
+      }
+      getApiList(params).then(res => {
         this.tableData = res.data.records || []
         this.total = res.data.total || 0
       }).finally(() => {
         this.tableLoading = false
       })
+    },
+    loadTenants() {
+      const moduleCode = this.searchForm.moduleCode || this.currentModule
+      this.tenantLoading = true
+      getTenantList({ moduleCode: moduleCode }).then(res => {
+        this.tenantList = res.data || []
+        if (this.tenantList.length > 0) {
+          // 保持之前选择的租户，如果不存在则选择第一个
+          const exists = this.tenantList.find(t => t.id === this.selectedTenantId)
+          if (!exists) {
+            this.selectedTenantId = this.tenantList[0].id
+          }
+        } else {
+          this.selectedTenantId = null
+        }
+      }).finally(() => {
+        this.tenantLoading = false
+      })
+    },
+    handleTenantChange() {
+      this.pageNum = 1
+      this.loadData()
     },
     handleSearch() {
       this.pageNum = 1
@@ -236,6 +290,12 @@ export default {
       this.loadData()
     },
     handleModuleChange() {
+      this.selectedTenantId = null
+      this.tenantList = []
+      // 如果切换到多租户模块，加载租户列表
+      if (this.isMultiTenantModule) {
+        this.loadTenants()
+      }
       this.pageNum = 1
       this.loadData()
     },

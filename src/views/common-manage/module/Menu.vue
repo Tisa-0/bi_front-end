@@ -13,8 +13,8 @@
             class="module-select">
             <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
           </el-select>
-          <!-- 租户切换器：仅模块C显示 -->
-          <el-select v-if="searchForm.moduleCode === 'C'" v-model="currentTenantId" placeholder="请选择租户" filterable
+          <!-- 多租户模块显示租户选择器 -->
+          <el-select v-if="isMultiTenantModule" v-model="currentTenantId" placeholder="请选择租户" filterable
             @change="handleTenantChange" :loading="tenantLoading" :disabled="tenantList.length === 0"
             class="tenant-select">
             <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
@@ -179,16 +179,22 @@ export default {
     modules() {
       const storeModules = this.$store.getters.modules
       return (storeModules && storeModules.length > 0) ? storeModules : [
-        { code: 'A', label: 'BI工作台' },
+        { code: 'bi_workstation', label: 'BI工作台' },
         { code: 'B', label: '灵活查询中心' },
-        { code: 'C', label: '产品智能定制' }
+        { code: 'bi_wx_product', label: '产品智能定制' }
       ]
+    },
+    // 判断当前选择的模块是否是多租户模块
+    isMultiTenantModule() {
+      const currentModule = this.modules.find(m => m.code === this.searchForm.moduleCode)
+      return currentModule && currentModule.multiTenant === 1
     }
   },
   mounted() {
+    this.refreshModules()
     this.searchForm.moduleCode = this.currentModule
-    // 模块C需要加载租户列表
-    if (this.currentModule === 'C') {
+    // 模块 bi_wx_product 需要加载租户列表
+    if (this.currentModule === 'bi_wx_product') {
       this.loadTenantList()
     }
     this.loadData()
@@ -198,7 +204,7 @@ export default {
     currentModule(newVal) {
       // 同步更新本地模块选择
       this.searchForm.moduleCode = newVal
-      if (newVal === 'C') {
+      if (this.isMultiTenantModule) {
         this.loadTenantList()
       } else {
         // 切换到其他模块时清空租户
@@ -210,7 +216,10 @@ export default {
     }
   },
   methods: {
-    // 加载租户列表
+    // 刷新模块列表
+    refreshModules() {
+      this.$store.dispatch('updateModules')
+    },
     async loadTenantList() {
       this.tenantLoading = true
       try {
@@ -240,8 +249,8 @@ export default {
       this.tableLoading = true
       const moduleCode = this.searchForm.moduleCode || this.currentModule
       const params = { moduleCode }
-      // 模块C需要传递租户ID
-      if (moduleCode === 'C' && this.currentTenantId) {
+      // 多租户模块需要传递租户ID
+      if (this.isMultiTenantModule && this.currentTenantId) {
         params.tenantId = this.currentTenantId
       }
       getMenuTree(params).then(res => {
@@ -253,8 +262,8 @@ export default {
     loadMenuTreeOptions() {
       const moduleCode = this.searchForm.moduleCode || this.currentModule
       const params = { moduleCode }
-      // 模块C需要传递租户ID
-      if (moduleCode === 'C' && this.currentTenantId) {
+      // 多租户模块需要传递租户ID
+      if (this.isMultiTenantModule && this.currentTenantId) {
         params.tenantId = this.currentTenantId
       }
       getMenuTreeOptions(params).then(res => {
@@ -300,15 +309,19 @@ export default {
         sort: 0,
         status: 1,
         moduleCode: moduleCode,
-        tenantId: moduleCode === 'C' ? this.currentTenantId : ''
+        tenantId: moduleCode === 'bi_wx_product' ? this.currentTenantId : ''
       }
       this.parentIdPath = null
       this.dialogVisible = true
       this.loadMenuTreeOptions()
     },
     handleModuleChange() {
-      console.log(this.searchForm.moduleCode);
       this.currentTenantId = ''
+      this.tenantList = []
+      // 如果切换到多租户模块，加载租户列表
+      if (this.isMultiTenantModule) {
+        this.loadTenantList()
+      }
       this.loadData()
       this.loadMenuTreeOptions()
     },
@@ -324,7 +337,7 @@ export default {
         sort: 0,
         status: 1,
         moduleCode: this.currentModule,
-        tenantId: this.currentModule === 'C' ? this.currentTenantId : ''
+        tenantId: this.currentModule === 'bi_wx_product' ? this.currentTenantId : ''
       }
       this.parentIdPath = row.id
       this.dialogVisible = true
