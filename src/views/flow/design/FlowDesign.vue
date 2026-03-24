@@ -77,7 +77,8 @@
                   </el-form-item>
 
                   <!-- 非开始/结束/逻辑节点：显示 nodeKey 输入框 -->
-                  <el-form-item label="节点key" v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end' && nodeForm.type !== 'logic_and' && nodeForm.type !== 'logic_or'">
+                  <el-form-item label="节点key"
+                    v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end' && nodeForm.type !== 'logic_and' && nodeForm.type !== 'logic_or'">
                     <el-input v-model="nodeForm.nodeKey" placeholder="请输入唯一标识"></el-input>
                   </el-form-item>
 
@@ -95,8 +96,8 @@
                   </el-form-item>
 
                   <!-- 动态用户说明 -->
-                  <el-alert v-if="nodeForm.handlerType === 'dynamic'" title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定" type="info"
-                    :closable="false" show-icon style="margin-bottom: 15px;">
+                  <el-alert v-if="nodeForm.handlerType === 'dynamic'" title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定"
+                    type="info" :closable="false" show-icon style="margin-bottom: 15px;">
                   </el-alert>
 
                   <!-- 按角色时：选择模块 -->
@@ -143,7 +144,8 @@
                         <el-button type="danger" icon="el-icon-delete" size="small" @click="removeCustomField(index)"
                           style="margin-left: 5px;"></el-button>
                       </div>
-                      <el-button type="text" @click="addCustomField" icon="el-icon-plus" size="small">添加自定义字段</el-button>
+                      <el-button type="text" @click="addCustomField" icon="el-icon-plus"
+                        size="small">添加自定义字段</el-button>
                     </div>
                   </el-form-item>
                 </el-tab-pane>
@@ -180,7 +182,8 @@
               </el-form-item>
 
               <!-- 非开始/结束/逻辑节点：显示 nodeKey 输入框 -->
-              <el-form-item label="节点key" v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end' && nodeForm.type !== 'logic_and' && nodeForm.type !== 'logic_or'">
+              <el-form-item label="节点key"
+                v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end' && nodeForm.type !== 'logic_and' && nodeForm.type !== 'logic_or'">
                 <el-input v-model="nodeForm.nodeKey" placeholder="请输入唯一标识"></el-input>
               </el-form-item>
 
@@ -192,9 +195,7 @@
               <template v-if="nodeForm.type === 'logic_and' || nodeForm.type === 'logic_or'">
                 <el-alert
                   :title="nodeForm.type === 'logic_and' ? '逻辑与：当前置审批节点全部通过后，才会进入下一节点' : '逻辑或：当前置审批节点中任意一个通过后，即可进入下一节点'"
-                  :type="nodeForm.type === 'logic_and' ? 'warning' : 'success'"
-                  :closable="false"
-                  show-icon
+                  :type="nodeForm.type === 'logic_and' ? 'warning' : 'success'" :closable="false" show-icon
                   style="margin-bottom: 15px;">
                 </el-alert>
                 <el-form-item label="说明">
@@ -660,6 +661,7 @@ export default {
             customFields = node.customFields
           }
         }
+
         this.nodeForm = {
           id: node.id,
           name: node.name,

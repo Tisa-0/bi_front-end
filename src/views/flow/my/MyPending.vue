@@ -104,6 +104,20 @@
             </el-select>
           </el-form-item>
         </template>
+
+        <!-- 多租户审批节点：选择所有可审批租户（全局） -->
+        <template v-if="startFlowForm.needTenant">
+          <el-divider content-position="left">多租户审批节点</el-divider>
+          <el-alert title="该流程包含多租户审批节点，请在以下选择可审批的租户（所选租户下拥有对应角色的用户才能审批）"
+            type="warning" :closable="false" show-icon style="margin-bottom: 15px;">
+          </el-alert>
+          <el-form-item label="选择租户" required>
+            <el-select v-model="nodeTenants" multiple placeholder="请选择可审批租户（可多选）" style="width: 100%;">
+              <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
+                :value="tenant.id"></el-option>
+            </el-select>
+          </el-form-item>
+        </template>
       </el-form>
 
       <div slot="footer" class="dialog-footer">
@@ -202,7 +216,9 @@ export default {
       paramDialogVisible: false, // 参数填写弹窗
       // 流程节点信息（用于动态用户处理）
       flowNodes: [], // 流程中的所有节点
-      currentUserList: [] // 当前系统用户列表（用于选择动态处理人）
+      currentUserList: [], // 当前系统用户列表（用于选择动态处理人）
+      // 多租户审批节点：发起流程时选择的所有可审批租户ID列表
+      nodeTenants: [] // List<Long>
     }
   },
   computed: {
@@ -218,7 +234,7 @@ export default {
       if (!this.startFlowForm.flowId || !this.startFlowForm.instanceName) {
         return false
       }
-      if (this.startFlowForm.needTenant && !this.startFlowForm.tenantId) {
+      if (this.startFlowForm.needTenant && (!this.nodeTenants || this.nodeTenants.length === 0)) {
         return false
       }
       if (this.startFlowForm.needAttachment && !this.startFlowForm.attachmentUrl) {
@@ -347,6 +363,7 @@ export default {
       this.flowParamValues = {}
       this.dynamicHandlers = []
       this.flowNodes = []
+      this.nodeTenants = []
 
       // 然后再打开弹窗并加载数据
       this.startFlowDialogVisible = true
@@ -402,7 +419,7 @@ export default {
         this.tenantList = []
       }
     },
-    // 选择流程后判断是否需要租户
+    // 选择流程后判断是否需要租户，并检测需要逐节点选择租户的审批节点
     async handleFlowChange(flowId) {
       const selectedFlow = this.startableFlows.find(f => f.id === flowId)
       this.startFlowForm.needTenant = selectedFlow ? selectedFlow.needTenant : false
@@ -419,10 +436,11 @@ export default {
       // 加载该流程的参数配置
       await this.loadFlowParams(flowId)
       // 加载流程节点信息并检测动态用户节点
-      await this.loadFlowNodes(flowId)
+      await this.loadFlowNodesAndDynamicHandlers(flowId)
     },
-    // 加载流程节点信息
-    async loadFlowNodes(flowId) {
+
+    // 加载流程节点信息（仅用于动态用户处理人）
+    async loadFlowNodesAndDynamicHandlers(flowId) {
       try {
         const res = await getFlowDefinitionDetail(flowId)
         const flow = res.data || res
@@ -507,6 +525,7 @@ export default {
       this.flowParamValues = {}
       this.dynamicHandlers = []
       this.flowNodes = []
+      this.nodeTenants = []
     },
     // 处理凭证文件变化
     handleAttachmentChange(file, fileList) {
@@ -622,11 +641,12 @@ export default {
         await startFlow({
           flowId: this.startFlowForm.flowId,
           instanceName: this.startFlowForm.instanceName,
-          tenantId: this.startFlowForm.needTenant ? this.startFlowForm.tenantId : null,
+          tenantId: this.startFlowForm.needTenant ? this.nodeTenants[0] : null,
           attachmentUrl: attachmentUrl,
           attachmentName: attachmentName,
           params: paramValues,
-          dynamicHandlers: dynamicHandlerData
+          dynamicHandlers: dynamicHandlerData,
+          nodeTenants: this.startFlowForm.needTenant ? this.nodeTenants : null
         }, userId)
 
         this.$message.success('流程发起成功')
