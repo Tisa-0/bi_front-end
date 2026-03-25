@@ -171,13 +171,78 @@
         <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.moduleCode === 'bi_wx_product'">
           <el-form :model="nodeConfigForm" label-width="120px">
             <el-form-item label="选择可审批租户" required>
-              <el-select v-model="nodeConfigForm.nodeTenantIds" multiple placeholder="请选择可审批租户（可多选）"
+              <el-select v-model="nodeConfigForm.nodeTenantId" placeholder="请选择可审批租户"
                 style="width: 100%;">
                 <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
                   :value="tenant.id"></el-option>
               </el-select>
+            </el-form-item>
+          </el-form>
+        </template>
+
+        <!-- 机构相关角色节点：选择发起机构（显示在多租户或普通角色节点之后） -->
+        <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.orgRelated">
+          <el-form :model="nodeConfigForm" label-width="120px">
+            <el-form-item label="发起机构" :required="true">
+              <el-popover
+                placement="bottom-start"
+                :width="400"
+                trigger="click"
+                @show="orgPopoverVisible = true"
+                @hide="orgPopoverVisible = false">
+                <div style="max-height: 300px; overflow-y: auto;">
+                  <el-tree
+                    ref="orgTreeRef"
+                    :data="orgTree"
+                    :props="{ label: 'name', value: 'id', children: 'children' }"
+                    node-key="id"
+                    :expand-on-click-node="false"
+                    :default-expand-all="true"
+                    @node-click="handleOrgNodeClick">
+                  </el-tree>
+                </div>
+                <el-input
+                  slot="reference"
+                  v-model="nodeOrgName"
+                  placeholder="点击选择发起机构（用户需在该机构层级之上才能审批）"
+                  readonly
+                  clearable
+                  @clear="nodeConfigForm.nodeOrgId = null; nodeOrgName = ''">
+                  <i slot="suffix" :class="orgPopoverVisible ? 'el-icon-arrow-up' : 'el-icon-arrow-down'"
+                     style="line-height: 32px; margin-right: 8px; transition: transform 0.2s;">
+                  </i>
+                </el-input>
+              </el-popover>
               <div style="color: #909399; font-size: 12px; margin-top: 4px;">
-                所选租户下拥有对应角色的用户才能审批此节点
+                审批人必须在自身授权机构处于发起机构层级之上才能审批此节点
+              </div>
+            </el-form-item>
+          </el-form>
+        </template>
+
+        <!-- 非多租户普通角色节点：显示角色信息 -->
+        <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.moduleCode !== 'bi_wx_product' && !currentConfigNode.orgRelated">
+          <el-form :model="nodeConfigForm" label-width="120px">
+            <el-form-item label="审批角色">
+              <div style="color: #606266;">
+                <span v-if="currentConfigNode.handlerNames && currentConfigNode.handlerNames.length > 0">
+                  {{ currentConfigNode.handlerNames.join('、') }}
+                </span>
+                <span v-else style="color: #c0c4cc;">未指定审批角色</span>
+              </div>
+            </el-form-item>
+          </el-form>
+        </template>
+
+        <!-- 机构相关但非多租户的角色节点：显示角色信息 + 发起机构 -->
+        <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.moduleCode !== 'bi_wx_product' && currentConfigNode.orgRelated">
+          <el-form :model="nodeConfigForm" label-width="120px">
+            <el-form-item label="审批角色">
+              <div style="color: #606266;">
+                <span v-if="currentConfigNode.handlerNames && currentConfigNode.handlerNames.length > 0">
+                  {{ currentConfigNode.handlerNames.join('、') }}
+                </span>
+                <span v-else style="color: #c0c4cc;">未指定审批角色</span>
               </div>
             </el-form-item>
           </el-form>
@@ -192,20 +257,6 @@
                   {{ currentConfigNode.handlerNames.join('、') }}
                 </span>
                 <span v-else style="color: #c0c4cc;">未指定审批人</span>
-              </div>
-            </el-form-item>
-          </el-form>
-        </template>
-
-        <!-- 角色节点且非多租户：显示角色信息 -->
-        <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.moduleCode !== 'bi_wx_product'">
-          <el-form :model="nodeConfigForm" label-width="120px">
-            <el-form-item label="审批角色">
-              <div style="color: #606266;">
-                <span v-if="currentConfigNode.handlerNames && currentConfigNode.handlerNames.length > 0">
-                  {{ currentConfigNode.handlerNames.join('、') }}
-                </span>
-                <span v-else style="color: #c0c4cc;">未指定审批角色</span>
               </div>
             </el-form-item>
           </el-form>
@@ -262,7 +313,7 @@
 <script>
 import { getPendingList, startFlow, listFlowDefinition, getFlowDefinitionDetail, uploadFile, getFlowTemplateParams } from '@/api/flow'
 import { getTenantList } from '@/api/tenant'
-import { getModuleList } from '@/api/modules'
+import { getModuleList, getBankOrgTree } from '@/api/modules'
 import { getUserList, getRoleList } from '@/api/modules'
 
 export default {
@@ -310,19 +361,24 @@ export default {
       currentUserList: [], // 当前系统用户列表（用于选择动态处理人）
       // 各审批节点发起流程时的配置
       approvalNodes: [], // 当前流程的审批节点列表
-      nodeConfigs: {}, // 各审批节点的配置，key 为 nodeId，value 为 { nodeHandlerId, nodeHandlerName, nodeTenantIds }
+      nodeConfigs: {}, // 各审批节点的配置，key 为 nodeId，value 为 { nodeHandlerId, nodeHandlerName, nodeTenantId }
       // 当前选中流程的模块编码（用于判断是否多租户模块）
       selectedFlowModuleCode: '',
       // 角色列表缓存（按模块code缓存）
       roleListMap: {},
+      // 机构树
+      orgTree: [],
       // 节点配置弹窗
       nodeConfigDialogVisible: false,
       currentConfigNode: null, // 当前正在配置的节点
       nodeConfigForm: {
         nodeHandlerId: null,
         nodeHandlerName: '',
-        nodeTenantIds: []
-      }
+        nodeTenantId: null,
+        nodeOrgId: null // 机构相关审批的发起机构ID
+      },
+      orgPopoverVisible: false,
+      nodeOrgName: '' // 机构名称（显示用）
     }
   },
   computed: {
@@ -354,7 +410,7 @@ export default {
       // 验证各审批节点是否都已配置
       for (const node of this.approvalNodes) {
         const config = this.nodeConfigs[node.id] || {}
-        console.warn(`[canSubmit] 节点: ${node.name}, handlerType: ${node.handlerType}, nodeHandlerId: ${config.nodeHandlerId}, nodeTenantIds:`, config.nodeTenantIds)
+        console.warn(`[canSubmit] 节点: ${node.name}, handlerType: ${node.handlerType}, nodeHandlerId: ${config.nodeHandlerId}, nodeTenantId:`, config.nodeTenantId)
         // 动态用户节点：必须选择审批人
         if (node.handlerType === 'dynamic') {
           if (!config.nodeHandlerId) {
@@ -364,8 +420,15 @@ export default {
         }
         // 多租户审批节点：必须选择租户
         if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
-          if (!config.nodeTenantIds || config.nodeTenantIds.length === 0) {
+          if (!config.nodeTenantId) {
             console.warn(`[canSubmit] 多租户节点「${node.name}」未选租户`)
+            return false
+          }
+        }
+        // 机构相关审批节点：必须选择发起机构
+        if (node.handlerType === 'role' && node.orgRelated) {
+          if (!config.nodeOrgId) {
+            console.warn(`[canSubmit] 机构相关节点「${node.name}」未选发起机构`)
             return false
           }
         }
@@ -393,7 +456,8 @@ export default {
       for (const node of this.approvalNodes) {
         const config = this.nodeConfigs[node.id] || {}
         if (node.handlerType === 'dynamic' && !config.nodeHandlerId) return `节点「${node.name}」未选择审批人`
-        if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product' && (!config.nodeTenantIds || config.nodeTenantIds.length === 0)) return `节点「${node.name}」未选择可审批租户`
+        if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product' && !config.nodeTenantId) return `节点「${node.name}」未选择可审批租户`
+        if (node.handlerType === 'role' && node.orgRelated && !config.nodeOrgId) return `节点「${node.name}」未选择发起机构`
       }
       return null // 全部通过
     },
@@ -401,7 +465,7 @@ export default {
     nodeConfigDebug() {
       return this.approvalNodes.map(node => {
         const config = this.nodeConfigs[node.id] || {}
-        return `${node.name}(${node.handlerType}): nodeHandlerId=${config.nodeHandlerId}, nodeTenantIds=${config.nodeTenantIds}`
+        return `${node.name}(${node.handlerType}): nodeHandlerId=${config.nodeHandlerId}, nodeTenantId=${config.nodeTenantId}, nodeOrgId=${config.nodeOrgId}, orgRelated=${node.orgRelated}`
       })
     }
   },
@@ -516,12 +580,14 @@ export default {
       this.currentConfigNode = null
       this.selectedFlowModuleCode = ''
       this.roleListMap = {}
+      this.orgTree = []
 
       // 然后再打开弹窗并加载数据
       this.startFlowDialogVisible = true
 
       await this.loadStartableFlows()
       await this.loadTenantList()
+      await this.loadOrgTree()
     },
     // 加载流程列表（显示所有已启用且允许主动发起的流程）
     async loadStartableFlows() {
@@ -569,6 +635,15 @@ export default {
       } catch (error) {
         console.error('加载租户列表失败', error)
         this.tenantList = []
+      }
+    },
+    async loadOrgTree() {
+      try {
+        const res = await getBankOrgTree()
+        this.orgTree = res.data || []
+      } catch (error) {
+        console.error('加载机构树失败', error)
+        this.orgTree = []
       }
     },
     // 选择流程后加载该流程的节点配置
@@ -635,13 +710,13 @@ export default {
               node.type === 'approve'
             )
 
-            // 收集所有需要加载角色的模块
+            // 收集所有需要加载角色的模块（包含所有审批节点，避免漏加载）
             const roleModuleCodes = [...new Set(approveNodes
               .filter(node => node.handlerType === 'role' && node.moduleCode && node.moduleCode !== 'bi_wx_product')
               .map(node => node.moduleCode)
             )]
 
-            // 加载各模块的角色列表并缓存
+            // 加载各模块的角色列表并缓存（包括 bi_wx_product，否则无法判断 orgRelated）
             for (const moduleCode of roleModuleCodes) {
               if (!this.roleListMap[moduleCode]) {
                 try {
@@ -653,22 +728,42 @@ export default {
                 }
               }
             }
+            // bi_wx_product 模块单独加载（用于判断 orgRelated）
+            if (!this.roleListMap['bi_wx_product']) {
+              try {
+                const roleRes = await getRoleList({ pageNum: 1, pageSize: 1000, moduleCode: 'bi_wx_product' })
+                this.roleListMap['bi_wx_product'] = roleRes.data?.records || roleRes.data || []
+              } catch (e) {
+                console.error('加载模块 bi_wx_product 角色列表失败', e)
+                this.roleListMap['bi_wx_product'] = []
+              }
+            }
 
-            // 填充 handlerNames（解析 handlerIds 为名称）
+            // 填充 handlerNames 和 orgRelated（解析 handlerIds 为名称，检查是否有 org_related 角色）
             for (const node of approveNodes) {
-              if (node.handlerType === 'user' && node.handlerIds && node.handlerIds.length > 0) {
-                node.handlerNames = node.handlerIds.map(id => {
+              // 确保 handlerIds 是数组（数据库/flowJson 中可能是逗号分隔字符串）
+              const handlerIdsArr = (typeof node.handlerIds === 'string' && node.handlerIds)
+                ? node.handlerIds.split(',').filter(id => id.trim())
+                : (Array.isArray(node.handlerIds) ? node.handlerIds : [])
+              node.handlerIds = handlerIdsArr
+
+              if (node.handlerType === 'user' && handlerIdsArr.length > 0) {
+                node.handlerNames = handlerIdsArr.map(id => {
                   const user = this.currentUserList.find(u => u.id.toString() === id)
                   return user ? user.username : id
                 })
-              } else if (node.handlerType === 'role' && node.handlerIds && node.handlerIds.length > 0) {
+              } else if (node.handlerType === 'role' && handlerIdsArr.length > 0) {
                 const roleList = this.roleListMap[node.moduleCode] || []
-                node.handlerNames = node.handlerIds.map(id => {
+                node.handlerNames = handlerIdsArr.map(id => {
                   const role = roleList.find(r => r.id.toString() === id.toString())
                   return role ? role.roleName : id.toString()
                 })
+                // 判断该节点是否机构相关（任意一个角色 org_related=1）
+                const selectedRoles = roleList.filter(r => handlerIdsArr.includes(r.id.toString()))
+                node.orgRelated = selectedRoles.some(r => r.orgRelated === true || r.orgRelated === 1)
               } else {
                 node.handlerNames = []
+                node.orgRelated = false
               }
             }
 
@@ -680,7 +775,7 @@ export default {
                 this.nodeConfigs[node.id] = {
                   nodeHandlerId: null,
                   nodeHandlerName: '',
-                  nodeTenantIds: []
+                  nodeTenantId: null
                 }
               }
             }
@@ -752,6 +847,8 @@ export default {
       this.currentConfigNode = null
       this.selectedFlowModuleCode = ''
       this.roleListMap = {}
+      this.nodeOrgName = ''
+      this.orgPopoverVisible = false
     },
     // 处理凭证文件变化
     handleAttachmentChange(file, fileList) {
@@ -790,9 +887,13 @@ export default {
       if (node.handlerType === 'dynamic') {
         return config.nodeHandlerId ? 'configured' : 'pending'
       }
-      // 多租户审批节点：必须有 tenantIds
+      // 多租户审批节点：必须有 tenantId
       if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
-        return config.nodeTenantIds && config.nodeTenantIds.length > 0 ? 'configured' : 'pending'
+        return config.nodeTenantId ? 'configured' : 'pending'
+      }
+      // 机构相关审批节点：必须有 nodeOrgId
+      if (node.handlerType === 'role' && node.orgRelated) {
+        return config.nodeOrgId ? 'configured' : 'pending'
       }
       return 'configured'
     },
@@ -804,9 +905,34 @@ export default {
       this.nodeConfigForm = {
         nodeHandlerId: existingConfig.nodeHandlerId || null,
         nodeHandlerName: existingConfig.nodeHandlerName || '',
-        nodeTenantIds: existingConfig.nodeTenantIds ? [...existingConfig.nodeTenantIds] : []
+        nodeTenantId: existingConfig.nodeTenantId || null,
+        nodeOrgId: existingConfig.nodeOrgId || null
       }
+      // 回显已选机构名称
+      this.nodeOrgName = this.getOrgName(this.nodeConfigForm.nodeOrgId)
       this.nodeConfigDialogVisible = true
+    },
+    // 点击机构树节点
+    handleOrgNodeClick(data) {
+      this.nodeConfigForm.nodeOrgId = data.id
+      this.nodeOrgName = data.name
+      this.orgPopoverVisible = false
+    },
+    // 根据机构ID获取名称（用于回显）
+    getOrgName(orgId) {
+      if (!orgId || !this.orgTree || this.orgTree.length === 0) return ''
+      const findOrg = (nodes) => {
+        for (const node of nodes) {
+          if (node.id === orgId) return node
+          if (node.children && node.children.length > 0) {
+            const found = findOrg(node.children)
+            if (found) return found
+          }
+        }
+        return null
+      }
+      const org = findOrg(this.orgTree)
+      return org ? org.name : ''
     },
     // 确认节点配置
     confirmNodeConfig() {
@@ -823,33 +949,59 @@ export default {
           return
         }
         const selectedUser = this.currentUserList.find(u => u.id.toString() === String(this.nodeConfigForm.nodeHandlerId))
+        // 统一存数字，el-option :value 也是数字，类型一致才能正确显示 label
         newConfigs[node.id] = {
-          nodeHandlerId: String(this.nodeConfigForm.nodeHandlerId),
+          nodeHandlerId: Number(this.nodeConfigForm.nodeHandlerId),
           nodeHandlerName: selectedUser ? selectedUser.username : '',
-          nodeTenantIds: []
+          nodeTenantId: null
         }
       }
 
       // 校验多租户审批节点
       if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
-        if (!this.nodeConfigForm.nodeTenantIds || this.nodeConfigForm.nodeTenantIds.length === 0) {
+        if (!this.nodeConfigForm.nodeTenantId) {
           this.$message.warning('请选择可审批租户')
           return
         }
         newConfigs[node.id] = {
           nodeHandlerId: null,
           nodeHandlerName: '',
-          // 数组必须展开，防止 el-select 直接修改 nodeConfigs 内部数组
-          nodeTenantIds: [...this.nodeConfigForm.nodeTenantIds]
+          nodeTenantId: this.nodeConfigForm.nodeTenantId,
+          nodeOrgId: this.nodeConfigForm.nodeOrgId
         }
       }
 
-      // 用户节点和普通角色节点：无需额外配置
-      if (node.handlerType === 'user' || (node.handlerType === 'role' && node.moduleCode !== 'bi_wx_product')) {
+      // 校验机构相关审批节点（非多租户的角色节点）
+      if (node.handlerType === 'role' && node.moduleCode !== 'bi_wx_product' && node.orgRelated) {
+        if (!this.nodeConfigForm.nodeOrgId) {
+          this.$message.warning('请选择发起机构')
+          return
+        }
         newConfigs[node.id] = {
           nodeHandlerId: null,
           nodeHandlerName: '',
-          nodeTenantIds: []
+          nodeTenantId: null,
+          nodeOrgId: this.nodeConfigForm.nodeOrgId
+        }
+      }
+
+      // 普通角色节点（无特殊配置）
+      if (node.handlerType === 'role' && node.moduleCode !== 'bi_wx_product' && !node.orgRelated) {
+        newConfigs[node.id] = {
+          nodeHandlerId: null,
+          nodeHandlerName: '',
+          nodeTenantId: null,
+          nodeOrgId: null
+        }
+      }
+
+      // 用户节点和普通角色节点（非多租户、非机构相关）：无需额外配置
+      if (node.handlerType === 'user' || (node.handlerType === 'role' && node.moduleCode !== 'bi_wx_product' && !node.orgRelated)) {
+        newConfigs[node.id] = {
+          nodeHandlerId: null,
+          nodeHandlerName: '',
+          nodeTenantId: null,
+          nodeOrgId: null
         }
       }
 
@@ -957,19 +1109,10 @@ export default {
             handlerType: node.handlerType,
             handlerId: config.nodeHandlerId ? parseInt(config.nodeHandlerId) : null,
             handlerName: config.nodeHandlerName || '',
-            tenantIds: config.nodeTenantIds || []
+            tenantId: config.nodeTenantId || null,
+            sourceOrgId: config.nodeOrgId || null
           })
         }
-
-        // 合并动态处理人数据：后端只读 dynamicHandlers 字段
-        // 以 nodeConfigsData 为准（用户配置的 handlerId），而不是 this.dynamicHandlers（后端数据库旧值）
-        const dynamicHandlerData = nodeConfigsData
-          .filter(cfg => cfg.handlerType === 'dynamic')
-          .map(cfg => ({
-            nodeKey: cfg.nodeKey,
-            handlerId: cfg.handlerId,
-            handlerName: cfg.handlerName
-          }))
 
         // 流程所属租户（仅多租户模块需要）
         const instanceTenantId = this.selectedFlowIsMultiTenant ? this.startFlowForm.tenantId : null
@@ -981,15 +1124,7 @@ export default {
           attachmentUrl: attachmentUrl,
           attachmentName: attachmentName,
           params: paramValues,
-          dynamicHandlers: dynamicHandlerData,
-          nodeConfigs: nodeConfigsData,
-          // 多租户审批节点：顶层字段，后端要求
-          nodeTenants: nodeConfigsData.reduce((acc, cfg) => {
-            if (cfg.tenantIds && cfg.tenantIds.length > 0) {
-              cfg.tenantIds.forEach(tid => { if (!acc.includes(tid)) acc.push(tid) })
-            }
-            return acc
-          }, [])
+          nodeConfigs: nodeConfigsData
         }, userId)
 
         this.$message.success('流程发起成功')

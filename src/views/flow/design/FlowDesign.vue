@@ -86,43 +86,6 @@
                     <el-tag>{{ getNodeTypeName(nodeForm.type) }}</el-tag>
                   </el-form-item>
 
-                  <!-- 审批人类型 -->
-                  <el-form-item label="审批人类型">
-                    <el-radio-group v-model="nodeForm.handlerType" size="small">
-                      <el-radio label="role">按角色</el-radio>
-                      <el-radio label="user">按用户</el-radio>
-                      <el-radio label="dynamic">动态用户</el-radio>
-                    </el-radio-group>
-                  </el-form-item>
-
-                  <!-- 动态用户说明 -->
-                  <el-alert v-if="nodeForm.handlerType === 'dynamic'" title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定"
-                    type="info" :closable="false" show-icon style="margin-bottom: 15px;">
-                  </el-alert>
-
-                  <!-- 按角色时：选择模块 -->
-                  <el-form-item label="审批人模块" v-if="nodeForm.handlerType === 'role'">
-                    <el-select v-model="nodeForm.moduleCode" placeholder="选择模块" @change="onModuleChange"
-                      style="width: 100%;">
-                      <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
-                        :value="mod.moduleCode"></el-option>
-                    </el-select>
-                  </el-form-item>
-
-                  <!-- 审批人 -->
-                  <el-form-item label="审批人">
-                    <el-select v-if="nodeForm.handlerType === 'role'" v-model="nodeForm.handlerIds" multiple
-                      placeholder="选择角色" style="width: 100%;">
-                      <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
-                        :value="role.id.toString()"></el-option>
-                    </el-select>
-                    <el-select v-if="nodeForm.handlerType === 'user'" v-model="nodeForm.handlerIds" multiple
-                      placeholder="选择用户" style="width: 100%;">
-                      <el-option v-for="user in userList" :key="user.id" :label="user.username"
-                        :value="user.id.toString()"></el-option>
-                    </el-select>
-                  </el-form-item>
-
                   <!-- 审批节点：审批后调用模块 -->
                   <el-form-item label="业务执行模块">
                     <el-select v-model="nodeForm.executeModules" multiple placeholder="选择调用的模块" style="width: 100%;">
@@ -148,6 +111,52 @@
                         size="small">添加自定义字段</el-button>
                     </div>
                   </el-form-item>
+                </el-tab-pane>
+
+                <!-- 审批属性页签 -->
+                <el-tab-pane label="审批属性" name="approve">
+                  <el-form-item label="审批人类型">
+                    <el-radio-group v-model="nodeForm.handlerType" size="small">
+                      <el-radio label="role">按角色</el-radio>
+                      <el-radio label="user">按用户</el-radio>
+                      <el-radio label="dynamic">动态用户</el-radio>
+                    </el-radio-group>
+                  </el-form-item>
+
+                  <el-alert v-if="nodeForm.handlerType === 'dynamic'" title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定"
+                    type="info" :closable="false" show-icon style="margin-bottom: 15px;">
+                  </el-alert>
+
+                  <el-form-item label="审批人模块" v-if="nodeForm.handlerType === 'role'">
+                    <el-select v-model="nodeForm.moduleCode" placeholder="选择模块" @change="onModuleChange"
+                      style="width: 100%;">
+                      <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
+                        :value="mod.moduleCode"></el-option>
+                    </el-select>
+                  </el-form-item>
+
+                  <el-form-item label="审批人">
+                    <el-select v-if="nodeForm.handlerType === 'role'" v-model="nodeForm.handlerIds" multiple
+                      placeholder="选择角色" style="width: 100%;" @change="onHandlerIdsChange">
+                      <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
+                        :value="role.id.toString()"></el-option>
+                    </el-select>
+                    <el-select v-if="nodeForm.handlerType === 'user'" v-model="nodeForm.handlerIds" multiple
+                      placeholder="选择用户" style="width: 100%;">
+                      <el-option v-for="user in userList" :key="user.id" :label="user.username"
+                        :value="user.id.toString()"></el-option>
+                    </el-select>
+                  </el-form-item>
+
+                <!-- 机构相关审批配置（当所选角色中包含 org_related=1 的角色时显示） -->
+                <template v-if="nodeForm.handlerType === 'role' && nodeForm.orgRelated">
+                  <el-alert title="所选角色包含机构相关角色，审批时用户必须在该机构层级之上才能审批"
+                    type="warning" :closable="false" show-icon style="margin-bottom: 10px;">
+                  </el-alert>
+                  <div style="color: #909399; font-size: 12px; margin-bottom: 15px;">
+                    发起流程时，需在"发起流程配置"弹窗中选择"发起机构"
+                  </div>
+                </template>
                 </el-tab-pane>
 
                 <!-- 通知属性页签 -->
@@ -357,6 +366,7 @@ export default {
         handlerType: 'role',
         handlerIds: [],
         moduleCode: '', // 所属模块
+        orgRelated: false, // 机构相关（自动判断：有 org_related=1 角色时为 true）
         notifyContent: '',
         customFields: [], // 自定义字段配置
         executeModules: [], // 审批后调用的模块
@@ -670,6 +680,7 @@ export default {
           handlerType: node.handlerType || 'role',
           handlerIds: node.handlerIds || [],
           moduleCode: nodeModuleCode,
+          orgRelated: node.orgRelated || false,
           notifyContent: node.notifyContent || '',
           customFields: customFields,
           executeModules: node.executeModules || [],
@@ -703,6 +714,23 @@ export default {
       this.loadRoleList()
       // 清空已选的处理人
       this.nodeForm.handlerIds = []
+      // 模块切换后重新检查机构相关
+      this.checkOrgRelated()
+    },
+
+    // 角色选择变化时检查是否涉及机构相关
+    onHandlerIdsChange() {
+      this.checkOrgRelated()
+    },
+
+    // 根据已选角色判断是否机构相关（任意一个角色 org_related=1 则为 true）
+    checkOrgRelated() {
+      if (this.nodeForm.handlerType !== 'role' || !this.nodeForm.handlerIds || this.nodeForm.handlerIds.length === 0) {
+        this.nodeForm.orgRelated = false
+        return
+      }
+      const selectedRoles = this.roleList.filter(r => this.nodeForm.handlerIds.includes(r.id.toString()))
+      this.nodeForm.orgRelated = selectedRoles.some(r => r.orgRelated === true || r.orgRelated === 1)
     },
 
     // 获取审批人名称列表
@@ -750,6 +778,7 @@ export default {
       node.handlerType = this.nodeForm.handlerType
       node.handlerIds = this.nodeForm.handlerIds
       node.moduleCode = this.nodeForm.moduleCode // 保存模块信息
+      node.orgRelated = this.nodeForm.orgRelated // 保存机构相关标志
       node.notifyContent = this.nodeForm.notifyContent
       node.customFields = this.nodeForm.customFields // 保存自定义字段配置
       node.executeModules = this.nodeForm.executeModules // 保存审批后调用模块
@@ -1139,6 +1168,7 @@ export default {
           handlerType: n.handlerType,
           handlerIds: n.handlerIds.join(','),
           moduleCode: n.moduleCode || '',
+          orgRelated: n.orgRelated || false,
           notifyContent: n.notifyContent || '',
           customFields: n.customFields ? JSON.stringify(n.customFields) : '',
           executeModules: (n.executeModules || []).join(','),

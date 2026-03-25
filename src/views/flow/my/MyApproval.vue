@@ -62,9 +62,9 @@
                 <el-table-column prop="instanceName" label="实例名称" min-width="150"></el-table-column>
                 <el-table-column prop="nodeName" label="审批节点" width="120"></el-table-column>
                 <el-table-column prop="applicantName" label="申请人" width="100"></el-table-column>
-                <el-table-column prop="tenantName" label="归属租户" width="130" v-if="showTenantColumn">
+                <el-table-column prop="tenantName" label="审批节点租户" width="130" v-if="showTenantColumn">
                     <template slot-scope="scope">{{ scope.row.tenantName || '-' }}</template>
-                </el-table-column>
+                </el-table-column> 
                 <el-table-column prop="createTime" label="到达时间" width="170">
                     <template slot-scope="scope">{{ formatDate(scope.row.createTime) }}</template>
                 </el-table-column>
