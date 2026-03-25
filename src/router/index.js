@@ -100,7 +100,13 @@ export const constantRoutes = [
         name: 'Role',
         component: () => import('@/views/common-manage/system/Role'),
         meta: { title: '角色管理', icon: 'role' }
-      }
+      },
+      {
+        path: 'asset-type',
+        name: 'AssetType',
+        component: () => import('@/views/common-manage/module/AssetType'),
+        meta: { title: '资产类型', icon: 's-grid' }
+      },
     ]
   },
   // 系统管理

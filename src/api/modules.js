@@ -585,3 +585,66 @@ export function getBankOrgDescendants(id) {
     method: 'get'
   })
 }
+
+// ===================== 资产类型管理 =====================
+export function getAssetTypeTree(moduleCode) {
+  return request({
+    url: '/asset-type/tree',
+    method: 'get',
+    params: { moduleCode }
+  })
+}
+
+export function getAssetTypeTreeOptions(moduleCode) {
+  return request({
+    url: '/asset-type/treeOptions',
+    method: 'get',
+    params: { moduleCode }
+  })
+}
+
+export function getAssetTypeById(id) {
+  return request({
+    url: `/asset-type/${id}`,
+    method: 'get'
+  })
+}
+
+export function addAssetType(data) {
+  return request({
+    url: '/asset-type',
+    method: 'post',
+    data
+  })
+}
+
+export function updateAssetType(data) {
+  return request({
+    url: '/asset-type',
+    method: 'put',
+    data
+  })
+}
+
+export function deleteAssetTypeCascade(id) {
+  return request({
+    url: `/asset-type/cascade/${id}`,
+    method: 'delete'
+  })
+}
+
+export function updateAssetTypeStatus(id, status) {
+  return request({
+    url: `/asset-type/status/${id}`,
+    method: 'put',
+    params: { status }
+  })
+}
+
+export function checkAssetTypeCode(typeCode, excludeId) {
+  return request({
+    url: '/asset-type/checkCode',
+    method: 'get',
+    params: { typeCode, excludeId }
+  })
+}

@@ -182,7 +182,7 @@
 
             <!-- 机构相关时：选发起机构（机构层级过滤用户） -->
             <el-form-item label="发起机构" :required="true" v-if="currentConfigNode.orgRelated">
-              <el-popover placement="bottom-start" :width="400" trigger="click"
+              <el-popover placement="bottom-start" :width="400" trigger="click" v-model="orgPopoverVisible"
                 @show="orgPopoverVisible = true" @hide="orgPopoverVisible = false">
                 <div style="max-height: 300px; overflow-y: auto;">
                   <el-tree ref="orgTreeRef" :data="orgTree"
@@ -232,6 +232,7 @@
                 placement="bottom-start"
                 :width="400"
                 trigger="click"
+                v-model="orgPopoverVisible"
                 @show="orgPopoverVisible = true"
                 @hide="orgPopoverVisible = false">
                 <div style="max-height: 300px; overflow-y: auto;">
@@ -464,8 +465,12 @@ export default {
             return false
           }
         }
-        // 角色+动态用户节点：必须选择审批人；多租户模块还需选择租户
+        // 角色+动态用户节点：必须选择审批人；机构相关还需选机构；多租户模块还需选租户
         if (node.handlerType === 'role_dynamic_user') {
+          if (node.orgRelated && !config.nodeOrgId) {
+            console.warn(`[canSubmit] 角色+动态用户节点「${node.name}」未选发起机构`)
+            return false
+          }
           if (node.moduleCode === 'bi_wx_product' && !config.nodeTenantId) {
             console.warn(`[canSubmit] 角色+动态用户节点「${node.name}」未选租户`)
             return false
@@ -513,6 +518,11 @@ export default {
       for (const node of this.approvalNodes) {
         const config = this.nodeConfigs[node.id] || {}
         if (node.handlerType === 'dynamic' && !config.nodeHandlerId) return `节点「${node.name}」未选择审批人`
+        if (node.handlerType === 'role_dynamic_user') {
+          if (node.orgRelated && !config.nodeOrgId) return `节点「${node.name}」未选择发起机构`
+          if (node.moduleCode === 'bi_wx_product' && !config.nodeTenantId) return `节点「${node.name}」未选择可审批租户`
+          if (!config.nodeHandlerId) return `节点「${node.name}」未选择审批人`
+        }
         if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product' && !config.nodeTenantId) return `节点「${node.name}」未选择可审批租户`
         if (node.handlerType === 'role' && node.orgRelated && !config.nodeOrgId) return `节点「${node.name}」未选择发起机构`
       }
@@ -767,9 +777,10 @@ export default {
               node.type === 'approve'
             )
 
-            // 收集所有需要加载角色的模块（包含所有审批节点，避免漏加载）
+            // 收集所有需要加载角色的模块（包含 role 和 role_dynamic_user 节点）
             const roleModuleCodes = [...new Set(approveNodes
-              .filter(node => node.handlerType === 'role' && node.moduleCode && node.moduleCode !== 'bi_wx_product')
+              .filter(node => (node.handlerType === 'role' || node.handlerType === 'role_dynamic_user')
+                && node.moduleCode && node.moduleCode !== 'bi_wx_product')
               .map(node => node.moduleCode)
             )]
 
@@ -809,7 +820,7 @@ export default {
                   const user = this.currentUserList.find(u => u.id.toString() === id)
                   return user ? user.username : id
                 })
-              } else if (node.handlerType === 'role' && handlerIdsArr.length > 0) {
+              } else if ((node.handlerType === 'role' || node.handlerType === 'role_dynamic_user') && handlerIdsArr.length > 0) {
                 const roleList = this.roleListMap[node.moduleCode] || []
                 node.handlerNames = handlerIdsArr.map(id => {
                   const role = roleList.find(r => r.id.toString() === id.toString())
@@ -942,6 +953,10 @@ export default {
       const node = this.approvalNodes.find(n => n.id === nodeId)
       if (!node) return 'pending'
       if (node.handlerType === 'dynamic' || node.handlerType === 'role_dynamic_user') {
+        // role_dynamic_user + 机构相关：机构选择优先
+        if (node.handlerType === 'role_dynamic_user' && node.orgRelated) {
+          return config.nodeOrgId ? 'configured' : 'pending'
+        }
         // role_dynamic_user + 多租户模块：同时检查租户和审批人
         if (node.handlerType === 'role_dynamic_user' && node.moduleCode === 'bi_wx_product') {
           return config.nodeTenantId && config.nodeHandlerId ? 'configured' : 'pending'

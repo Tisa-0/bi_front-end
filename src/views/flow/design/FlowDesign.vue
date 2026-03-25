@@ -66,7 +66,8 @@
       <!-- 右侧节点配置 -->
       <div class="flow-node-config">
         <div v-if="selectedNode" class="config-panel">
-          <el-form :model="nodeForm" label-width="80px" size="small">
+          <div class="config-panel-inner">
+            <el-form :model="nodeForm" label-width="120px" label-position="right" size="small">
             <!-- 审批节点：双页签配置 -->
             <template v-if="nodeForm.type === 'approve'">
               <el-tabs v-model="nodeConfigTab" class="node-config-tabs">
@@ -115,21 +116,34 @@
 
                 <!-- 审批属性页签 -->
                 <el-tab-pane label="审批属性" name="approve">
-                  <el-form-item label="审批人类型">
-                    <el-radio-group v-model="nodeForm.handlerType" size="small">
-                      <el-radio label="role">按角色</el-radio>
-                      <el-radio label="user">按用户</el-radio>
-                      <el-radio label="dynamic">动态用户</el-radio>
-                      <el-radio label="role_dynamic_user">角色+动态用户</el-radio>
-                    </el-radio-group>
+                  <el-form-item label="审批人类型" class="handler-type-item">
+                    <div class="handler-type-wrapper">
+                      <div class="handler-type-grid">
+                        <el-radio-group v-model="nodeForm.handlerType">
+                          <div class="handler-type-option">
+                            <el-radio label="role">按角色</el-radio>
+                          </div>
+                          <div class="handler-type-option">
+                            <el-radio label="user">按用户</el-radio>
+                          </div>
+                          <div class="handler-type-option">
+                            <el-radio label="dynamic">动态用户</el-radio>
+                          </div>
+                          <div class="handler-type-option">
+                            <el-radio label="role_dynamic_user">角色+动态用户</el-radio>
+                          </div>
+                        </el-radio-group>
+                      </div>
+                      <div class="handler-type-tip">
+                        <el-alert v-if="nodeForm.handlerType === 'dynamic'"
+                          title="动态用户：发起流程时由发起人指定具体审批人，流程设计时无法确定"
+                          type="info" :closable="false" :show-icon="false" class="handler-tip-alert"></el-alert>
+                        <el-alert v-if="nodeForm.handlerType === 'role_dynamic_user'"
+                          title="角色+动态用户：发起流程时，从所选角色的用户列表中选择具体审批人"
+                          type="info" :closable="false" :show-icon="false" class="handler-tip-alert"></el-alert>
+                      </div>
+                    </div>
                   </el-form-item>
-
-                  <el-alert v-if="nodeForm.handlerType === 'dynamic'" title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定"
-                    type="info" :closable="false" show-icon style="margin-bottom: 15px;">
-                  </el-alert>
-                  <el-alert v-if="nodeForm.handlerType === 'role_dynamic_user'" title="角色+动态用户：发起流程时，从所选角色的用户列表中选择具体审批人"
-                    type="info" :closable="false" show-icon style="margin-bottom: 15px;">
-                  </el-alert>
 
                   <el-form-item label="审批人模块" v-if="nodeForm.handlerType === 'role' || nodeForm.handlerType === 'role_dynamic_user'">
                     <el-select v-model="nodeForm.moduleCode" placeholder="选择模块" @change="onModuleChange"
@@ -174,20 +188,18 @@
                     <el-switch v-model="nodeForm.enableNotify" active-value="1" inactive-value="0"></el-switch>
                   </el-form-item>
 
-                  <template v-if="nodeForm.enableNotify === '1'">
-                    <el-form-item label="通知方式">
-                      <el-radio-group v-model="nodeForm.notifyType">
-                        <el-radio label="畅聊">畅聊</el-radio>
-                        <el-radio label="邮件">邮件</el-radio>
-                        <el-radio label="知会">知会</el-radio>
-                      </el-radio-group>
-                    </el-form-item>
+                  <el-form-item label="通知方式" v-if="nodeForm.enableNotify === '1'">
+                    <el-radio-group v-model="nodeForm.notifyType">
+                      <el-radio label="畅聊">畅聊</el-radio>
+                      <el-radio label="邮件">邮件</el-radio>
+                      <el-radio label="知会">知会</el-radio>
+                    </el-radio-group>
+                  </el-form-item>
 
-                    <el-form-item label="通知内容模板">
-                      <el-input type="textarea" v-model="nodeForm.notifyContent" rows="4"
-                        placeholder="请输入通知内容模板"></el-input>
-                    </el-form-item>
-                  </template>
+                  <el-form-item label="通知内容模板" v-if="nodeForm.enableNotify === '1'">
+                    <el-input type="textarea" v-model="nodeForm.notifyContent" rows="4"
+                      placeholder="请输入通知内容模板"></el-input>
+                  </el-form-item>
                 </el-tab-pane>
               </el-tabs>
             </template>
@@ -246,10 +258,10 @@
             <!-- 操作按钮区域 -->
             <el-form-item class="config-actions">
               <div class="action-buttons">
-                <el-button type="primary" @click="saveNodeConfig" size="small" class="save-btn">
+                <el-button type="primary" @click="saveNodeConfig" class="btn-save">
                   <i class="el-icon-check"></i> 保存配置
                 </el-button>
-                <el-button @click="deleteNode" type="danger" size="small" class="delete-btn">删除节点</el-button>
+                <el-button @click="deleteNode" type="danger" class="btn-delete">删除节点</el-button>
               </div>
               <div v-if="saveStatus" class="save-status" :class="saveStatus">
                 <i v-if="saveStatus === 'success'" class="el-icon-success"></i>
@@ -257,7 +269,8 @@
                 {{ saveStatus === 'success' ? '已保存' : '保存失败' }}
               </div>
             </el-form-item>
-          </el-form>
+            </el-form>
+          </div>
         </div>
         <div v-else class="config-panel config-empty">
           <div class="empty-tip">请选择节点进行配置</div>
@@ -1361,26 +1374,341 @@ export default {
   width: 100%;
 }
 
-/* 表单样式优化 */
+/* ===================== 节点配置面板整体 ===================== */
+.config-panel {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.config-panel-inner {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 8px 4px 24px;
+}
+
+/* ===================== 表单基础样式 ===================== */
+/* 表单项统一间距 */
 .config-panel .el-form-item {
-  margin-bottom: 12px;
+  margin-bottom: 20px;
 }
 
+/* 标签右对齐，固定宽度，左侧留白形成视觉对齐 */
 .config-panel .el-form-item__label {
-  padding: 0 8px 0 0;
+  padding: 0 12px 0 0;
   color: #606266;
-  width: 110px;
+  font-size: 14px;
+  line-height: 36px;
   white-space: nowrap;
+  text-align: right;
 }
 
+/* 内容区左移，与标签等高 */
 .config-panel .el-form-item__content {
-  margin-left: 110px !important;
+  margin-left: 120px !important;
+  line-height: 36px;
+  font-size: 14px;
 }
 
+/* ===================== 通用输入框/选择框 ===================== */
+/* 统一高度、圆角、字体 */
 .config-panel .el-input__inner,
 .config-panel .el-textarea__inner,
-.config-panel .el-select {
+.config-panel .el-select .el-input__inner {
+  height: 40px;
+  line-height: 40px;
   border-radius: 4px;
+  font-size: 14px;
+  color: #303133;
+  border-color: #dcdfe6;
+  transition: border-color 0.2s;
+}
+
+.config-panel .el-textarea__inner {
+  height: auto;
+  line-height: 1.6;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.config-panel .el-input__inner::placeholder,
+.config-panel .el-textarea__inner::placeholder {
+  color: #c0c4cc;
+}
+
+.config-panel .el-input__inner:hover,
+.config-panel .el-select .el-input__inner:hover {
+  border-color: #c0c4cc;
+}
+
+.config-panel .el-input__inner:focus,
+.config-panel .el-textarea__inner:focus,
+.config-panel .el-select .el-input__inner:focus {
+  border-color: #409eff;
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.15);
+}
+
+/* 多选标签样式 */
+.config-panel .el-select__tags {
+  height: auto;
+  max-height: 76px;
+  overflow-y: auto;
+  flex-wrap: wrap;
+}
+
+.config-panel .el-tag {
+  height: 26px;
+  line-height: 24px;
+  font-size: 12px;
+  border-radius: 4px;
+  margin: 2px 4px 2px 0;
+}
+
+.config-panel .el-tag .el-icon-close {
+  font-size: 12px;
+  color: #909399;
+  transition: color 0.15s;
+}
+
+.config-panel .el-tag .el-icon-close:hover {
+  color: #fff;
+  background-color: #f56c6c;
+}
+
+/* Switch */
+.config-panel .el-switch {
+  height: 36px;
+  line-height: 36px;
+}
+
+/* ===================== 审批人类型单选组 ===================== */
+.handler-type-item .el-form-item__content {
+  line-height: 1;
+}
+
+.handler-type-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 2×2 网格布局 */
+.handler-type-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.handler-type-grid .el-radio-group {
+  display: contents;
+}
+
+/* 每个选项 box 样式 */
+.handler-type-option {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #606266;
+  font-size: 13px;
+  transition: all 0.2s;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.handler-type-option:hover {
+  border-color: #409eff;
+  color: #409eff;
+}
+
+/* 选中态：蓝色边框+浅蓝背景 */
+.handler-type-option.is-checked {
+  border-color: #409eff;
+  background-color: #ecf5ff;
+  color: #409eff;
+  font-weight: 500;
+}
+
+.handler-type-option .el-radio {
+  margin: 0;
+}
+
+.handler-type-option .el-radio__input {
+  line-height: 1;
+}
+
+.handler-type-option .el-radio__label {
+  padding-left: 4px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* 选中圆点 */
+.handler-type-option .el-radio__input .el-radio__inner {
+  border-color: #409eff;
+  background-color: #409eff;
+  transition: all 0.15s;
+}
+
+/* 说明文字 */
+.handler-type-tip {
+  min-height: 0;
+}
+
+.handler-tip-alert {
+  border: none;
+  padding: 6px 10px;
+  background: #f4f4f5;
+  border-radius: 4px;
+  border-left: 3px solid #909399;
+}
+
+.handler-tip-alert .el-alert__title {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #909399;
+}
+
+/* ===================== 节点配置页签 ===================== */
+.node-config-tabs {
+  margin-top: -5px;
+}
+
+.node-config-tabs .el-tabs__header {
+  margin-bottom: 16px;
+}
+
+.node-config-tabs .el-tabs__content {
+  overflow: visible;
+}
+
+.node-config-tabs .el-form-item {
+  margin-bottom: 20px;
+}
+
+/* 节点属性/审批属性页签内容间距 */
+.node-config-tabs .el-tab-pane {
+  padding-top: 4px;
+}
+
+/* ===================== 自定义字段 ===================== */
+.custom-fields-container {
+  width: 100%;
+}
+
+.custom-field-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.custom-field-item .el-input {
+  flex: 1;
+}
+
+/* ===================== 底部按钮组 ===================== */
+.config-actions {
+  margin-top: 32px;
+  margin-bottom: 0;
+  border-top: 1px solid #f0f0f0;
+  padding-top: 24px;
+}
+
+.config-actions .el-form-item__content {
+  margin-left: 0 !important;
+  line-height: 1;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+/* 统一高度和圆角 */
+.btn-save,
+.btn-delete {
+  height: 40px;
+  line-height: 40px;
+  padding: 0 24px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.2s;
+}
+
+.btn-save {
+  background-color: #409eff;
+  border-color: #409eff;
+  color: #fff;
+}
+
+.btn-save:hover {
+  background-color: #66b1ff;
+  border-color: #66b1ff;
+}
+
+.btn-save:active {
+  background-color: #3a8ee6;
+  border-color: #3a8ee6;
+}
+
+.btn-delete {
+  background-color: #fff;
+  border-color: #f56c6c;
+  color: #f56c6c;
+}
+
+.btn-delete:hover {
+  background-color: #fef0f0;
+  border-color: #f78989;
+  color: #f78989;
+}
+
+.btn-delete:active {
+  background-color: #fde2e2;
+  border-color: #e04040;
+  color: #e04040;
+}
+
+.btn-save i,
+.btn-delete i {
+  font-size: 14px;
+}
+
+/* 保存状态提示 */
+.save-status {
+  margin-top: 10px;
+  font-size: 12px;
+  padding: 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.save-status.success {
+  color: #67c23a;
+}
+
+.save-status.error {
+  color: #f56c6c;
+}
+
+/* ===================== 其他 ===================== */
+.config-empty {
+  text-align: center;
+  padding: 50px 20px;
+}
+
+.empty-tip {
+  color: #999;
+  font-size: 14px;
 }
 
 .config-title {
@@ -1392,97 +1720,49 @@ export default {
   font-size: 15px;
 }
 
-.config-actions {
-  margin-top: 20px;
-  margin-bottom: 0;
-}
-
-.config-actions .el-button {
-  text-align: center;
-  width: 100%;
-  padding-left: 12px;
-  padding-right: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.config-actions .el-button i {
-  margin-right: 4px;
-}
-
-.action-buttons {
-  display: flex;
-  gap: 10px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.save-btn {
-  flex: 1;
-  min-width: 0;
-}
-
-.delete-btn {
-  flex: 1;
-  min-width: 0;
-}
-
-.save-status {
-  margin-top: 10px;
-  text-align: center;
-  font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 4px;
-}
-
-.save-status.success {
-  color: #67c23a;
-  background-color: #f0f9eb;
-}
-
-.save-status.error {
-  color: #f56c6c;
-  background-color: #fef0f0;
-}
-
-.config-empty {
-  text-align: center;
-  padding: 50px 20px;
-}
-
-.empty-tip {
+.no-options {
   color: #999;
+  font-size: 12px;
 }
 
-.custom-fields-container {
-  width: 100%;
+/* ===================== 响应式：小屏标签上置 ===================== */
+@media (max-width: 768px) {
+  .config-panel-inner {
+    padding: 4px 2px 20px;
+  }
+
+  /* 标签变为顶部对齐，内容全宽 */
+  .config-panel .el-form-item__label {
+    text-align: left;
+    padding: 0 0 4px 0;
+    line-height: 1.4;
+    width: 100% !important;
+    white-space: normal;
+  }
+
+  .config-panel .el-form-item__content {
+    margin-left: 0 !important;
+    line-height: 36px;
+  }
+
+  /* 2×2 网格小屏保持两列 */
+  .handler-type-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* 按钮保持横向排列 */
+  .action-buttons {
+    flex-direction: row;
+  }
+
+  .btn-save,
+  .btn-delete {
+    flex: 1;
+    padding: 0 12px;
+  }
 }
 
-/* 节点配置页签样式 */
-.node-config-tabs {
-  margin-top: -5px;
-}
-
-.node-config-tabs .el-tabs__header {
-  margin-bottom: 10px;
-}
-
-.node-config-tabs .el-form-item {
-  margin-bottom: 12px;
-}
-
-.custom-field-item {
-  display: flex;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.custom-field-item .el-input {
-  flex: 1;
-}
-
-/* 流程参数弹窗样式 */
+/* ===================== 流程参数弹窗 ===================== */
 .param-dialog-content {
   max-height: 500px;
   overflow-y: auto;
@@ -1499,10 +1779,5 @@ export default {
 
 .param-tip i {
   margin-right: 5px;
-}
-
-.no-options {
-  color: #999;
-  font-size: 12px;
 }
 </style>
