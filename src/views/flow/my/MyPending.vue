@@ -167,6 +167,50 @@
           </el-form>
         </template>
 
+        <!-- 角色+动态用户节点：先选机构（若orgRelated角色），再选具体用户 -->
+        <template v-if="currentConfigNode.handlerType === 'role_dynamic_user'">
+          <!-- 多租户模块：先选可审批租户 -->
+          <el-form :model="nodeConfigForm" label-width="120px">
+            <el-form-item label="选择可审批租户" :required="true"
+              v-if="currentConfigNode.moduleCode === 'bi_wx_product'">
+              <el-select v-model="nodeConfigForm.nodeTenantId" placeholder="请选择可审批租户"
+                style="width: 100%;" @change="onRoleDynamicTenantChange">
+                <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
+                  :value="tenant.id"></el-option>
+              </el-select>
+            </el-form-item>
+
+            <!-- 机构相关时：选发起机构（机构层级过滤用户） -->
+            <el-form-item label="发起机构" :required="true" v-if="currentConfigNode.orgRelated">
+              <el-popover placement="bottom-start" :width="400" trigger="click"
+                @show="orgPopoverVisible = true" @hide="orgPopoverVisible = false">
+                <div style="max-height: 300px; overflow-y: auto;">
+                  <el-tree ref="orgTreeRef" :data="orgTree"
+                    :props="{ label: 'name', value: 'id', children: 'children' }" node-key="id"
+                    :expand-on-click-node="false" :default-expand-all="true"
+                    @node-click="handleRoleDynamicOrgNodeClick">
+                  </el-tree>
+                </div>
+                <el-input slot="reference" v-model="nodeOrgName" placeholder="点击选择发起机构" readonly clearable
+                  @clear="nodeConfigForm.nodeOrgId = null; nodeOrgName = ''; loadRoleDynamicUserList()">
+                </el-input>
+              </el-popover>
+            </el-form-item>
+
+            <el-form-item label="选择审批人" required>
+              <el-select v-model="nodeConfigForm.nodeHandlerId" placeholder="请先选择租户和机构（若有）" style="width: 100%;" filterable>
+                <el-option v-for="user in roleDynamicUserList" :key="user.id" :label="user.username" :value="user.id">
+                </el-option>
+              </el-select>
+              <div v-if="roleDynamicUserList.length === 0" style="color: #e6a23c; font-size: 12px; margin-top: 4px;">
+                <span v-if="currentConfigNode.moduleCode === 'bi_wx_product' && !nodeConfigForm.nodeTenantId">请先选择可审批租户</span>
+                <span v-else-if="currentConfigNode.orgRelated && !nodeConfigForm.nodeOrgId">请先选择发起机构</span>
+                <span v-else>该角色在当前条件下暂无可用用户</span>
+              </div>
+            </el-form-item>
+          </el-form>
+        </template>
+
         <!-- 角色节点：多租户审批节点选择租户 -->
         <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.moduleCode === 'bi_wx_product'">
           <el-form :model="nodeConfigForm" label-width="120px">
@@ -311,7 +355,7 @@
 </template>
 
 <script>
-import { getPendingList, startFlow, listFlowDefinition, getFlowDefinitionDetail, uploadFile, getFlowTemplateParams } from '@/api/flow'
+import { getPendingList, startFlow, listFlowDefinition, getFlowDefinitionDetail, uploadFile, getFlowTemplateParams, getRoleDynamicUsers } from '@/api/flow'
 import { getTenantList } from '@/api/tenant'
 import { getModuleList, getBankOrgTree } from '@/api/modules'
 import { getUserList, getRoleList } from '@/api/modules'
@@ -378,7 +422,9 @@ export default {
         nodeOrgId: null // 机构相关审批的发起机构ID
       },
       orgPopoverVisible: false,
-      nodeOrgName: '' // 机构名称（显示用）
+      nodeOrgName: '', // 机构名称（显示用）
+      // 角色+动态用户节点的候选用户列表（key: nodeId）
+      roleDynamicUserList: []
     }
   },
   computed: {
@@ -415,6 +461,17 @@ export default {
         if (node.handlerType === 'dynamic') {
           if (!config.nodeHandlerId) {
             console.warn(`[canSubmit] 动态节点「${node.name}」未选审批人`)
+            return false
+          }
+        }
+        // 角色+动态用户节点：必须选择审批人；多租户模块还需选择租户
+        if (node.handlerType === 'role_dynamic_user') {
+          if (node.moduleCode === 'bi_wx_product' && !config.nodeTenantId) {
+            console.warn(`[canSubmit] 角色+动态用户节点「${node.name}」未选租户`)
+            return false
+          }
+          if (!config.nodeHandlerId) {
+            console.warn(`[canSubmit] 角色+动态用户节点「${node.name}」未选审批人`)
             return false
           }
         }
@@ -884,7 +941,11 @@ export default {
       // 动态用户节点：必须有 handlerId
       const node = this.approvalNodes.find(n => n.id === nodeId)
       if (!node) return 'pending'
-      if (node.handlerType === 'dynamic') {
+      if (node.handlerType === 'dynamic' || node.handlerType === 'role_dynamic_user') {
+        // role_dynamic_user + 多租户模块：同时检查租户和审批人
+        if (node.handlerType === 'role_dynamic_user' && node.moduleCode === 'bi_wx_product') {
+          return config.nodeTenantId && config.nodeHandlerId ? 'configured' : 'pending'
+        }
         return config.nodeHandlerId ? 'configured' : 'pending'
       }
       // 多租户审批节点：必须有 tenantId
@@ -893,6 +954,10 @@ export default {
       }
       // 机构相关审批节点：必须有 nodeOrgId
       if (node.handlerType === 'role' && node.orgRelated) {
+        return config.nodeOrgId ? 'configured' : 'pending'
+      }
+      // role_dynamic_user + orgRelated：同时需要 nodeOrgId（handlerId 由上面分支覆盖）
+      if (node.handlerType === 'role_dynamic_user' && node.orgRelated) {
         return config.nodeOrgId ? 'configured' : 'pending'
       }
       return 'configured'
@@ -910,7 +975,53 @@ export default {
       }
       // 回显已选机构名称
       this.nodeOrgName = this.getOrgName(this.nodeConfigForm.nodeOrgId)
+      // role_dynamic_user 节点：加载候选用户列表
+      if (node.handlerType === 'role_dynamic_user') {
+        // 多租户模块默认填入主流程已选租户
+        if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantId) {
+          this.nodeConfigForm.nodeTenantId = this.startFlowForm.tenantId || null
+        }
+        this.loadRoleDynamicUserList()
+      } else {
+        this.roleDynamicUserList = []
+      }
       this.nodeConfigDialogVisible = true
+    },
+    // 加载角色+动态用户节点的候选用户列表
+    async loadRoleDynamicUserList() {
+      const node = this.currentConfigNode
+      if (!node || node.handlerType !== 'role_dynamic_user') return
+      if (!node.moduleCode || !node.handlerIds || node.handlerIds.length === 0) {
+        this.roleDynamicUserList = []
+        return
+      }
+      // 多租户模块必须先选租户
+      if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantId) {
+        this.roleDynamicUserList = []
+        return
+      }
+      const roleIds = Array.isArray(node.handlerIds) ? node.handlerIds.join(',') : node.handlerIds
+      const tenantId = node.moduleCode === 'bi_wx_product' ? this.nodeConfigForm.nodeTenantId : null
+      try {
+        const res = await getRoleDynamicUsers(node.moduleCode, roleIds, tenantId, this.nodeConfigForm.nodeOrgId)
+        this.roleDynamicUserList = res.data || []
+      } catch (e) {
+        console.error('加载角色+动态用户候选列表失败', e)
+        this.roleDynamicUserList = []
+      }
+    },
+    // 租户变化时重新加载用户列表
+    onRoleDynamicTenantChange() {
+      this.nodeConfigForm.nodeHandlerId = null
+      this.loadRoleDynamicUserList()
+    },
+    // 点击机构树节点（role_dynamic_user 场景）
+    handleRoleDynamicOrgNodeClick(data) {
+      this.nodeConfigForm.nodeOrgId = data.id
+      this.nodeOrgName = data.name
+      this.orgPopoverVisible = false
+      // 重新加载候选用户列表（机构变了，用户列表可能变）
+      this.loadRoleDynamicUserList()
     },
     // 点击机构树节点
     handleOrgNodeClick(data) {
@@ -954,6 +1065,26 @@ export default {
           nodeHandlerId: Number(this.nodeConfigForm.nodeHandlerId),
           nodeHandlerName: selectedUser ? selectedUser.username : '',
           nodeTenantId: null
+        }
+      }
+
+      // 校验角色+动态用户节点
+      if (node.handlerType === 'role_dynamic_user') {
+        // 多租户模块必须选租户
+        if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantId) {
+          this.$message.warning('请选择可审批租户')
+          return
+        }
+        if (!this.nodeConfigForm.nodeHandlerId) {
+          this.$message.warning('请选择审批人')
+          return
+        }
+        const selectedUser = this.roleDynamicUserList.find(u => u.id.toString() === String(this.nodeConfigForm.nodeHandlerId))
+        newConfigs[node.id] = {
+          nodeHandlerId: Number(this.nodeConfigForm.nodeHandlerId),
+          nodeHandlerName: selectedUser ? selectedUser.username : '',
+          nodeTenantId: this.nodeConfigForm.nodeTenantId,
+          nodeOrgId: this.nodeConfigForm.nodeOrgId
         }
       }
 
@@ -1016,7 +1147,8 @@ export default {
       const typeMap = {
         role: '按角色审批（多租户节点）',
         user: '按指定用户审批',
-        dynamic: '动态指定审批人'
+        dynamic: '动态指定审批人',
+        role_dynamic_user: '角色+动态用户'
       }
       return typeMap[handlerType] || handlerType
     },
@@ -1107,6 +1239,7 @@ export default {
             nodeId: node.id,
             nodeName: node.name,
             handlerType: node.handlerType,
+            moduleCode: node.moduleCode || '',
             handlerId: config.nodeHandlerId ? parseInt(config.nodeHandlerId) : null,
             handlerName: config.nodeHandlerName || '',
             tenantId: config.nodeTenantId || null,

@@ -120,14 +120,18 @@
                       <el-radio label="role">按角色</el-radio>
                       <el-radio label="user">按用户</el-radio>
                       <el-radio label="dynamic">动态用户</el-radio>
+                      <el-radio label="role_dynamic_user">角色+动态用户</el-radio>
                     </el-radio-group>
                   </el-form-item>
 
                   <el-alert v-if="nodeForm.handlerType === 'dynamic'" title="动态用户：在发起流程时由发起人指定具体审批人，流程设计时无法确定"
                     type="info" :closable="false" show-icon style="margin-bottom: 15px;">
                   </el-alert>
+                  <el-alert v-if="nodeForm.handlerType === 'role_dynamic_user'" title="角色+动态用户：发起流程时，从所选角色的用户列表中选择具体审批人"
+                    type="info" :closable="false" show-icon style="margin-bottom: 15px;">
+                  </el-alert>
 
-                  <el-form-item label="审批人模块" v-if="nodeForm.handlerType === 'role'">
+                  <el-form-item label="审批人模块" v-if="nodeForm.handlerType === 'role' || nodeForm.handlerType === 'role_dynamic_user'">
                     <el-select v-model="nodeForm.moduleCode" placeholder="选择模块" @change="onModuleChange"
                       style="width: 100%;">
                       <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
@@ -138,6 +142,11 @@
                   <el-form-item label="审批人">
                     <el-select v-if="nodeForm.handlerType === 'role'" v-model="nodeForm.handlerIds" multiple
                       placeholder="选择角色" style="width: 100%;" @change="onHandlerIdsChange">
+                      <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
+                        :value="role.id.toString()"></el-option>
+                    </el-select>
+                    <el-select v-if="nodeForm.handlerType === 'role_dynamic_user'" v-model="nodeForm.handlerIds" multiple
+                      placeholder="选择角色（支持多选）" style="width: 100%;" @change="onHandlerIdsChange">
                       <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
                         :value="role.id.toString()"></el-option>
                     </el-select>
@@ -671,14 +680,14 @@ export default {
             customFields = node.customFields
           }
         }
-
+        // handlerIds 统一为数组：role 存数组，role_dynamic_user 存字符串，均归一化
         this.nodeForm = {
           id: node.id,
           name: node.name,
           nodeKey: node.nodeKey || '',
           type: node.type,
           handlerType: node.handlerType || 'role',
-          handlerIds: node.handlerIds || [],
+          handlerIds: this.normIds(node.handlerIds),
           moduleCode: nodeModuleCode,
           orgRelated: node.orgRelated || false,
           notifyContent: node.notifyContent || '',
@@ -723,35 +732,44 @@ export default {
       this.checkOrgRelated()
     },
 
+    // 将 handlerIds 归一化为数组：字符串或数组均可，返回数组
+    normIds(val) {
+      if (!val) return []
+      if (Array.isArray(val)) return val
+      return String(val).split(',').filter(v => v.trim())
+    },
+
     // 根据已选角色判断是否机构相关（任意一个角色 org_related=1 则为 true）
     checkOrgRelated() {
-      if (this.nodeForm.handlerType !== 'role' || !this.nodeForm.handlerIds || this.nodeForm.handlerIds.length === 0) {
+      const ids = this.normIds(this.nodeForm.handlerIds)
+      if (this.nodeForm.handlerType !== 'role' || ids.length === 0) {
         this.nodeForm.orgRelated = false
         return
       }
-      const selectedRoles = this.roleList.filter(r => this.nodeForm.handlerIds.includes(r.id.toString()))
+      const selectedRoles = this.roleList.filter(r => ids.includes(r.id.toString()))
       this.nodeForm.orgRelated = selectedRoles.some(r => r.orgRelated === true || r.orgRelated === 1)
     },
 
     // 获取审批人名称列表
     getHandlerNames(handlerIds, handlerType) {
-      if (!handlerIds || handlerIds.length === 0) {
+      const ids = this.normIds(handlerIds)
+      if (ids.length === 0) {
         return '（未指定）'
       }
       if (handlerType === 'role') {
-        const names = handlerIds.map(id => {
+        const names = ids.map(id => {
           const role = this.roleList.find(r => r.id.toString() === id)
           return role ? role.roleName : id
         })
         return names.join('、')
       } else if (handlerType === 'user') {
-        const names = handlerIds.map(id => {
+        const names = ids.map(id => {
           const user = this.userList.find(u => u.id.toString() === id)
           return user ? user.username : id
         })
         return names.join('、')
       }
-      return handlerIds.join('、')
+      return ids.join('、')
     },
 
     deselectNode() {
@@ -787,7 +805,7 @@ export default {
 
       // 模拟通知效果：当开启通知时打印相关信息
       if (node.type === 'approve' && node.enableNotify === '1') {
-        const handlerTypeMap = { role: '按角色', user: '按用户', dynamic: '动态用户' }
+        const handlerTypeMap = { role: '按角色', user: '按用户', dynamic: '动态用户', role_dynamic_user: '角色+动态用户' }
         const handlerNames = this.getHandlerNames(node.handlerIds, node.handlerType)
         console.log('========== 通知模拟 ==========')
         console.log('节点名称:', node.name)
@@ -1166,7 +1184,7 @@ export default {
           nodeName: n.name,
           nodeType: n.type,
           handlerType: n.handlerType,
-          handlerIds: n.handlerIds.join(','),
+          handlerIds: this.normIds(n.handlerIds).join(','),
           moduleCode: n.moduleCode || '',
           orgRelated: n.orgRelated || false,
           notifyContent: n.notifyContent || '',
