@@ -51,8 +51,8 @@
 
     <el-empty v-if="pendingList.length === 0 && !tableLoading" description="暂无待办任务"></el-empty>
 
-    <!-- 发起流程弹窗 -->
-    <el-dialog title="发起流程" :visible.sync="startFlowDialogVisible" width="500px" @close="resetStartFlowForm">
+      <!-- 发起流程弹窗 -->
+    <el-dialog title="发起流程" :visible.sync="startFlowDialogVisible" width="600px" @close="resetStartFlowForm">
       <el-form :model="startFlowForm" label-width="100px">
         <el-form-item label="选择流程" required>
           <el-select v-model="startFlowForm.flowId" placeholder="请选择流程" style="width: 100%" @change="handleFlowChange">
@@ -65,22 +65,6 @@
           <el-input v-model="startFlowForm.instanceName" placeholder="请输入实例名称"></el-input>
         </el-form-item>
 
-        <el-form-item label="选择租户" required v-if="startFlowForm.needTenant">
-          <el-select v-model="startFlowForm.tenantId" placeholder="请选择租户" style="width: 100%">
-            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
-              :value="tenant.id"></el-option>
-          </el-select>
-        </el-form-item>
-
-        <el-alert v-if="startFlowForm.needTenant && !startFlowForm.tenantId" title="该流程包含产品智能定制审批节点，请先选择租户"
-          type="warning" :closable="false" show-icon>
-        </el-alert>
-
-        <!-- 流程参数提示 -->
-        <el-alert v-if="hasRequiredParams" title="该流程包含必填参数，点击确定后需要填写"
-          type="info" :closable="false" show-icon style="margin-top: 10px;">
-        </el-alert>
-
         <!-- 上传凭证 -->
         <el-form-item label="上传凭证" required v-if="startFlowForm.needAttachment">
           <el-upload ref="upload" class="upload-demo" action="/api/upload" :auto-upload="false"
@@ -90,39 +74,146 @@
           </el-upload>
         </el-form-item>
 
-        <!-- 动态用户处理人配置 -->
-        <template v-if="dynamicHandlers.length > 0">
-          <el-divider content-position="left">动态处理人配置</el-divider>
-          <el-alert title="以下节点需要指定处理人，请为每个节点选择审批人"
-            type="warning" :closable="false" show-icon style="margin-bottom: 15px;">
-          </el-alert>
-          <el-form-item v-for="handler in dynamicHandlers" :key="handler.nodeId" :label="handler.nodeName">
-            <el-select v-model="handler.handlerId" placeholder="请选择处理人" style="width: 100%;"
-              @change="(val) => handleDynamicHandlerChange(handler, val)">
-              <el-option v-for="user in currentUserList" :key="user.id" :label="user.username"
-                :value="user.id.toString()"></el-option>
-            </el-select>
-          </el-form-item>
-        </template>
+        <!-- 上传凭证提示 -->
+        <el-alert v-if="startFlowForm.needAttachment && !startFlowForm.attachmentUrl" title="该流程需要上传凭证，请先上传"
+          type="warning" :closable="false" show-icon>
+        </el-alert>
 
-        <!-- 多租户审批节点：选择所有可审批租户（全局） -->
-        <template v-if="startFlowForm.needTenant">
-          <el-divider content-position="left">多租户审批节点</el-divider>
-          <el-alert title="该流程包含多租户审批节点，请在以下选择可审批的租户（所选租户下拥有对应角色的用户才能审批）"
-            type="warning" :closable="false" show-icon style="margin-bottom: 15px;">
-          </el-alert>
-          <el-form-item label="选择租户" required>
-            <el-select v-model="nodeTenants" multiple placeholder="请选择可审批租户（可多选）" style="width: 100%;">
-              <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
-                :value="tenant.id"></el-option>
-            </el-select>
-          </el-form-item>
-        </template>
+        <!-- 流程所属租户（多租户模块） -->
+        <el-form-item label="发起租户" required v-if="selectedFlowIsMultiTenant">
+          <el-select v-model="startFlowForm.tenantId" placeholder="请选择所属租户" style="width: 100%;">
+            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
+              :value="tenant.id"></el-option>
+          </el-select>
+        </el-form-item>
+        <el-alert v-if="selectedFlowIsMultiTenant && !startFlowForm.tenantId" title="请先选择所属租户"
+          type="warning" :closable="false" show-icon style="margin-top: 5px;">
+        </el-alert>
+
+        <!-- 流程参数提示 -->
+        <el-alert v-if="hasRequiredParams" title="该流程包含必填参数，点击确定后需要填写"
+          type="info" :closable="false" show-icon style="margin-top: 10px;">
+        </el-alert>
       </el-form>
+
+      <!-- 各审批节点配置区域（选择流程后才显示） -->
+      <template v-if="startFlowForm.flowId && approvalNodes.length > 0">
+        <el-divider content-position="left">
+          <i class="el-icon-s-order" style="margin-right: 6px;"></i>审批节点配置
+        </el-divider>
+        <div class="node-config-list">
+          <div v-for="node in approvalNodes" :key="node.id" class="node-config-item">
+            <div class="node-config-item-left">
+              <i class="el-icon-s-data" style="margin-right: 8px; color: #409eff;"></i>
+              <span class="node-name">{{ node.name }}</span>
+            </div>
+            <div class="node-config-item-right">
+              <span v-if="getNodeConfigStatus(node.id) === 'configured'" class="config-status configured">
+                <i class="el-icon-check"></i> 已配置
+              </span>
+              <span v-else-if="getNodeConfigStatus(node.id) === 'pending'" class="config-status pending">
+                <i class="el-icon-warning"></i> 待配置
+              </span>
+              <el-button type="primary" size="small" plain icon="el-icon-setting"
+                @click="openNodeConfigDialog(node)">
+                {{ getNodeConfigStatus(node.id) === 'configured' ? '重新配置' : '发起流程配置' }}
+              </el-button>
+            </div>
+          </div>
+        </div>
+      </template>
+      <template v-else-if="startFlowForm.flowId && approvalNodes.length === 0">
+        <el-alert title="该流程暂无可配置的审批节点" type="info" :closable="false" show-icon style="margin-top: 10px;">
+        </el-alert>
+      </template>
 
       <div slot="footer" class="dialog-footer">
         <el-button @click="startFlowDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitStartFlow" :disabled="!canSubmit && !needFillParams && !hasDynamicHandlers">确定发起</el-button>
+        <el-button type="primary" @click="submitStartFlow" :disabled="!canSubmit">确定发起</el-button>
+        <span v-if="!canSubmit && startFlowForm.flowId" class="submit-block-reason">
+          <i class="el-icon-warning"></i> {{ canSubmitDebug }}
+        </span>
+        <div v-if="approvalNodes.length > 0" style="margin-top: 6px; font-size: 11px; color: #909399;">
+          节点配置: {{ nodeConfigDebug.join(' | ') }}
+        </div>
+        <div v-if="approvalNodes.length > 0" style="margin-top: 4px; font-size: 11px; color: #909399;">
+          nodeConfigs: {{ approvalNodes.map(n => n.id + ':' + (nodeConfigs[n.id]?.nodeHandlerId ?? 'null')).join(' | ') }}
+        </div>
+      </div>
+    </el-dialog>
+
+    <!-- 审批节点配置弹窗 -->
+    <el-dialog :title="'配置审批节点：' + (currentConfigNode ? currentConfigNode.name : '')"
+      :visible.sync="nodeConfigDialogVisible" width="550px" :close-on-click-modal="false">
+      <div v-if="currentConfigNode" class="node-config-dialog-content">
+        <el-alert :title="'节点类型：' + getNodeHandlerTypeText(currentConfigNode.handlerType)"
+          type="info" :closable="false" show-icon style="margin-bottom: 20px;">
+        </el-alert>
+
+        <!-- 动态用户节点：选择具体审批人 -->
+        <template v-if="currentConfigNode.handlerType === 'dynamic'">
+          <el-form :model="nodeConfigForm" label-width="120px">
+            <el-form-item label="选择审批人" required>
+              <el-select v-model="nodeConfigForm.nodeHandlerId" placeholder="请选择审批人" style="width: 100%;" filterable>
+                <el-option v-for="user in currentUserList" :key="user.id" :label="user.username" :value="user.id">
+                  <span style="float: left">{{ user.username }}</span>
+                  <span style="float: right; color: #8492a6; font-size: 12px;">{{ user.department || '' }}</span>
+                </el-option>
+              </el-select>
+              <div v-if="currentUserList.length === 0" style="color: #e6a23c; font-size: 12px; margin-top: 4px;">
+                暂无用户列表，请确认用户数据已加载
+              </div>
+            </el-form-item>
+          </el-form>
+        </template>
+
+        <!-- 角色节点：多租户审批节点选择租户 -->
+        <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.moduleCode === 'bi_wx_product'">
+          <el-form :model="nodeConfigForm" label-width="120px">
+            <el-form-item label="选择可审批租户" required>
+              <el-select v-model="nodeConfigForm.nodeTenantIds" multiple placeholder="请选择可审批租户（可多选）"
+                style="width: 100%;">
+                <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
+                  :value="tenant.id"></el-option>
+              </el-select>
+              <div style="color: #909399; font-size: 12px; margin-top: 4px;">
+                所选租户下拥有对应角色的用户才能审批此节点
+              </div>
+            </el-form-item>
+          </el-form>
+        </template>
+
+        <!-- 用户节点：显示审批人信息（不支持重新选择） -->
+        <template v-if="currentConfigNode.handlerType === 'user'">
+          <el-form :model="nodeConfigForm" label-width="120px">
+            <el-form-item label="审批人">
+              <div style="color: #606266;">
+                <span v-if="currentConfigNode.handlerNames && currentConfigNode.handlerNames.length > 0">
+                  {{ currentConfigNode.handlerNames.join('、') }}
+                </span>
+                <span v-else style="color: #c0c4cc;">未指定审批人</span>
+              </div>
+            </el-form-item>
+          </el-form>
+        </template>
+
+        <!-- 角色节点且非多租户：显示角色信息 -->
+        <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.moduleCode !== 'bi_wx_product'">
+          <el-form :model="nodeConfigForm" label-width="120px">
+            <el-form-item label="审批角色">
+              <div style="color: #606266;">
+                <span v-if="currentConfigNode.handlerNames && currentConfigNode.handlerNames.length > 0">
+                  {{ currentConfigNode.handlerNames.join('、') }}
+                </span>
+                <span v-else style="color: #c0c4cc;">未指定审批角色</span>
+              </div>
+            </el-form-item>
+          </el-form>
+        </template>
+      </div>
+      <div slot="footer" class="dialog-footer">
+        <el-button @click="nodeConfigDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmNodeConfig">确定</el-button>
       </div>
     </el-dialog>
 
@@ -172,7 +263,7 @@
 import { getPendingList, startFlow, listFlowDefinition, getFlowDefinitionDetail, uploadFile, getFlowTemplateParams } from '@/api/flow'
 import { getTenantList } from '@/api/tenant'
 import { getModuleList } from '@/api/modules'
-import { getUserList } from '@/api/modules'
+import { getUserList, getRoleList } from '@/api/modules'
 
 export default {
   name: 'MyPending',
@@ -217,8 +308,21 @@ export default {
       // 流程节点信息（用于动态用户处理）
       flowNodes: [], // 流程中的所有节点
       currentUserList: [], // 当前系统用户列表（用于选择动态处理人）
-      // 多租户审批节点：发起流程时选择的所有可审批租户ID列表
-      nodeTenants: [] // List<Long>
+      // 各审批节点发起流程时的配置
+      approvalNodes: [], // 当前流程的审批节点列表
+      nodeConfigs: {}, // 各审批节点的配置，key 为 nodeId，value 为 { nodeHandlerId, nodeHandlerName, nodeTenantIds }
+      // 当前选中流程的模块编码（用于判断是否多租户模块）
+      selectedFlowModuleCode: '',
+      // 角色列表缓存（按模块code缓存）
+      roleListMap: {},
+      // 节点配置弹窗
+      nodeConfigDialogVisible: false,
+      currentConfigNode: null, // 当前正在配置的节点
+      nodeConfigForm: {
+        nodeHandlerId: null,
+        nodeHandlerName: '',
+        nodeTenantIds: []
+      }
     }
   },
   computed: {
@@ -231,31 +335,74 @@ export default {
       return this.flowParams.some(p => p.required === 1)
     },
     canSubmit() {
-      if (!this.startFlowForm.flowId || !this.startFlowForm.instanceName) {
+      if (!this.startFlowForm.flowId) {
+        console.warn('[canSubmit] 未选择流程')
         return false
       }
-      if (this.startFlowForm.needTenant && (!this.nodeTenants || this.nodeTenants.length === 0)) {
+      if (!this.startFlowForm.instanceName) {
+        console.warn('[canSubmit] 未填写流程名称')
+        return false
+      }
+      if (this.selectedFlowIsMultiTenant && !this.startFlowForm.tenantId) {
+        console.warn('[canSubmit] 未选择所属租户')
         return false
       }
       if (this.startFlowForm.needAttachment && !this.startFlowForm.attachmentUrl) {
+        console.warn('[canSubmit] 未上传凭证')
         return false
       }
-      // 验证动态用户处理人是否都已选择
-      if (this.dynamicHandlers.length > 0) {
-        const unselectedHandlers = this.dynamicHandlers.filter(h => !h.handlerId)
-        if (unselectedHandlers.length > 0) {
-          return false
+      // 验证各审批节点是否都已配置
+      for (const node of this.approvalNodes) {
+        const config = this.nodeConfigs[node.id] || {}
+        console.warn(`[canSubmit] 节点: ${node.name}, handlerType: ${node.handlerType}, nodeHandlerId: ${config.nodeHandlerId}, nodeTenantIds:`, config.nodeTenantIds)
+        // 动态用户节点：必须选择审批人
+        if (node.handlerType === 'dynamic') {
+          if (!config.nodeHandlerId) {
+            console.warn(`[canSubmit] 动态节点「${node.name}」未选审批人`)
+            return false
+          }
+        }
+        // 多租户审批节点：必须选择租户
+        if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
+          if (!config.nodeTenantIds || config.nodeTenantIds.length === 0) {
+            console.warn(`[canSubmit] 多租户节点「${node.name}」未选租户`)
+            return false
+          }
         }
       }
       return true
     },
-    // 是否存在需要填写处理人的动态用户节点
-    hasDynamicHandlers() {
-      return this.dynamicHandlers.length > 0
-    },
     // 是否需要填写参数（有参数配置时需要打开参数弹窗）
     needFillParams() {
       return this.flowParams.length > 0
+    },
+    // 当前选中流程是否属于多租户模块
+    selectedFlowIsMultiTenant() {
+      if (!this.startFlowForm.flowId) return false
+      const flow = this.startableFlows.find(f => f.id === this.startFlowForm.flowId)
+      if (!flow || !this.selectedFlowModuleCode) return false
+      const module = this.moduleList.find(m => m.moduleCode === this.selectedFlowModuleCode)
+      return module && module.multiTenant === 1
+    },
+    // 调试用：返回 canSubmit 为 false 的具体原因
+    canSubmitDebug() {
+      if (!this.startFlowForm.flowId) return '未选择流程'
+      if (!this.startFlowForm.instanceName) return '未填写流程名称'
+      if (this.selectedFlowIsMultiTenant && !this.startFlowForm.tenantId) return '未选择所属租户'
+      if (this.startFlowForm.needAttachment && !this.startFlowForm.attachmentUrl) return '未上传凭证'
+      for (const node of this.approvalNodes) {
+        const config = this.nodeConfigs[node.id] || {}
+        if (node.handlerType === 'dynamic' && !config.nodeHandlerId) return `节点「${node.name}」未选择审批人`
+        if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product' && (!config.nodeTenantIds || config.nodeTenantIds.length === 0)) return `节点「${node.name}」未选择可审批租户`
+      }
+      return null // 全部通过
+    },
+    // 调试用：各节点配置状态
+    nodeConfigDebug() {
+      return this.approvalNodes.map(node => {
+        const config = this.nodeConfigs[node.id] || {}
+        return `${node.name}(${node.handlerType}): nodeHandlerId=${config.nodeHandlerId}, nodeTenantIds=${config.nodeTenantIds}`
+      })
     }
   },
   mounted() {
@@ -363,7 +510,12 @@ export default {
       this.flowParamValues = {}
       this.dynamicHandlers = []
       this.flowNodes = []
-      this.nodeTenants = []
+      this.approvalNodes = []
+      this.nodeConfigs = {}
+      this.nodeConfigDialogVisible = false
+      this.currentConfigNode = null
+      this.selectedFlowModuleCode = ''
+      this.roleListMap = {}
 
       // 然后再打开弹窗并加载数据
       this.startFlowDialogVisible = true
@@ -390,15 +542,15 @@ export default {
         this.startableFlows = []
       }
     },
-    // 检查流程是否需要租户
+    // 检查流程是否需要租户（多租户审批节点）
     async checkFlowNeedTenant(flowId) {
       try {
         const res = await getFlowDefinitionDetail(flowId)
         const flowData = res.data || res
-        if (flowData && flowData.nodes) {
-          for (const node of flowData.nodes) {
-            // 如果是审批节点且处理人类型为角色，且是产品智能定制模块
-            if (node.nodeType === 'approve' && node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
+        if (flowData && flowData.flowJson) {
+          const flowJson = typeof flowData.flowJson === 'string' ? JSON.parse(flowData.flowJson) : flowData.flowJson
+          for (const node of (flowJson.nodes || [])) {
+            if (node.type === 'approve' && node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
               return true
             }
           }
@@ -419,7 +571,7 @@ export default {
         this.tenantList = []
       }
     },
-    // 选择流程后判断是否需要租户，并检测需要逐节点选择租户的审批节点
+    // 选择流程后加载该流程的节点配置
     async handleFlowChange(flowId) {
       const selectedFlow = this.startableFlows.find(f => f.id === flowId)
       this.startFlowForm.needTenant = selectedFlow ? selectedFlow.needTenant : false
@@ -433,35 +585,112 @@ export default {
         this.startFlowForm.attachmentName = ''
         this.attachmentList = []
       }
+      // 重置节点配置
+      this.nodeConfigs = {}
+      this.approvalNodes = []
+      // 重置租户选择
+      this.startFlowForm.tenantId = null
+      this.selectedFlowModuleCode = ''
+
+      // 获取流程定义详情（仅请求一次，同时获取 moduleCode 和 flowJson）
+      let flowDetail = null
+      try {
+        const detailRes = await getFlowDefinitionDetail(flowId)
+        flowDetail = detailRes.data || detailRes
+        if (flowDetail) {
+          this.selectedFlowModuleCode = flowDetail.moduleCode || ''
+        }
+      } catch (error) {
+        console.error('获取流程详情失败', error)
+      }
+
       // 加载该流程的参数配置
       await this.loadFlowParams(flowId)
-      // 加载流程节点信息并检测动态用户节点
-      await this.loadFlowNodesAndDynamicHandlers(flowId)
+      // 加载流程节点信息（复用已获取的 flowDetail，避免重复请求）
+      await this.loadFlowNodesAndDynamicHandlers(flowId, flowDetail)
     },
 
-    // 加载流程节点信息（仅用于动态用户处理人）
-    async loadFlowNodesAndDynamicHandlers(flowId) {
+    // 加载流程节点信息（用于动态用户处理人和各审批节点配置）
+    async loadFlowNodesAndDynamicHandlers(flowId, flowDetail) {
       try {
-        const res = await getFlowDefinitionDetail(flowId)
-        const flow = res.data || res
+        // 若未传入 flowDetail，则自己请求
+        let flow = flowDetail
+        if (!flow) {
+          const res = await getFlowDefinitionDetail(flowId)
+          flow = res.data || res
+        }
         this.flowNodes = []
         this.dynamicHandlers = []
+        this.approvalNodes = []
 
         if (flow.flowJson) {
           const flowData = typeof flow.flowJson === 'string' ? JSON.parse(flow.flowJson) : flow.flowJson
           if (flowData.nodes && flowData.nodes.length > 0) {
-            // 找出处理人类型为 dynamic 的节点
+            // 加载用户列表（用于选择动态处理人）
+            const userRes = await getUserList({ pageNum: 1, pageSize: 1000 })
+            this.currentUserList = userRes.data?.records || userRes.data || []
+
+            // 找出所有审批节点（用于发起流程时的节点级配置）
+            const approveNodes = flowData.nodes.filter(node =>
+              node.type === 'approve'
+            )
+
+            // 收集所有需要加载角色的模块
+            const roleModuleCodes = [...new Set(approveNodes
+              .filter(node => node.handlerType === 'role' && node.moduleCode && node.moduleCode !== 'bi_wx_product')
+              .map(node => node.moduleCode)
+            )]
+
+            // 加载各模块的角色列表并缓存
+            for (const moduleCode of roleModuleCodes) {
+              if (!this.roleListMap[moduleCode]) {
+                try {
+                  const roleRes = await getRoleList({ pageNum: 1, pageSize: 1000, moduleCode })
+                  this.roleListMap[moduleCode] = roleRes.data?.records || roleRes.data || []
+                } catch (e) {
+                  console.error(`加载模块 ${moduleCode} 角色列表失败`, e)
+                  this.roleListMap[moduleCode] = []
+                }
+              }
+            }
+
+            // 填充 handlerNames（解析 handlerIds 为名称）
+            for (const node of approveNodes) {
+              if (node.handlerType === 'user' && node.handlerIds && node.handlerIds.length > 0) {
+                node.handlerNames = node.handlerIds.map(id => {
+                  const user = this.currentUserList.find(u => u.id.toString() === id)
+                  return user ? user.username : id
+                })
+              } else if (node.handlerType === 'role' && node.handlerIds && node.handlerIds.length > 0) {
+                const roleList = this.roleListMap[node.moduleCode] || []
+                node.handlerNames = node.handlerIds.map(id => {
+                  const role = roleList.find(r => r.id.toString() === id.toString())
+                  return role ? role.roleName : id.toString()
+                })
+              } else {
+                node.handlerNames = []
+              }
+            }
+
+            this.approvalNodes = approveNodes
+
+            // 初始化节点配置（每个节点默认未配置）
+            for (const node of approveNodes) {
+              if (!this.nodeConfigs[node.id]) {
+                this.nodeConfigs[node.id] = {
+                  nodeHandlerId: null,
+                  nodeHandlerName: '',
+                  nodeTenantIds: []
+                }
+              }
+            }
+
+            // 找出处理人类型为 dynamic 的节点（保留原有逻辑）
             const dynamicNodes = flowData.nodes.filter(node =>
               (node.type === 'approve' || node.type === 'notify') &&
               node.handlerType === 'dynamic'
             )
             console.log('Dynamic nodes found:', dynamicNodes)
-            // 加载用户列表（用于选择动态处理人）
-            const userRes = await getUserList({ pageNum: 1, pageSize: 1000 })
-            console.log('User list response:', userRes)
-            // 处理分页数据，获取用户数组
-            this.currentUserList = userRes.data?.records || userRes.data || []
-            console.log('Current user list:', this.currentUserList)
 
             // 初始化动态处理人列表
             this.dynamicHandlers = dynamicNodes.map(node => ({
@@ -479,19 +708,11 @@ export default {
         console.error('加载流程节点信息失败', error)
         this.flowNodes = []
         this.dynamicHandlers = []
+        this.approvalNodes = []
       }
     },
     // 提交发起流程
     async submitStartFlow() {
-      // 检查动态用户处理人是否都已填写
-      if (this.dynamicHandlers.length > 0) {
-        const unselectedHandlers = this.dynamicHandlers.filter(h => !h.handlerId)
-        if (unselectedHandlers.length > 0) {
-          this.$message.warning('请为所有动态处理人节点选择审批人')
-          return
-        }
-      }
-
       if (!this.canSubmit) {
         // 如果基本校验不通过但有参数，说明需要填写参数
         if (this.flowParams.length > 0) {
@@ -525,7 +746,12 @@ export default {
       this.flowParamValues = {}
       this.dynamicHandlers = []
       this.flowNodes = []
-      this.nodeTenants = []
+      this.approvalNodes = []
+      this.nodeConfigs = {}
+      this.nodeConfigDialogVisible = false
+      this.currentConfigNode = null
+      this.selectedFlowModuleCode = ''
+      this.roleListMap = {}
     },
     // 处理凭证文件变化
     handleAttachmentChange(file, fileList) {
@@ -554,6 +780,93 @@ export default {
       if (selectedUser) {
         handler.handlerName = selectedUser.username
       }
+    },
+    // 获取节点配置状态
+    getNodeConfigStatus(nodeId) {
+      const config = this.nodeConfigs[nodeId] || {}
+      // 动态用户节点：必须有 handlerId
+      const node = this.approvalNodes.find(n => n.id === nodeId)
+      if (!node) return 'pending'
+      if (node.handlerType === 'dynamic') {
+        return config.nodeHandlerId ? 'configured' : 'pending'
+      }
+      // 多租户审批节点：必须有 tenantIds
+      if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
+        return config.nodeTenantIds && config.nodeTenantIds.length > 0 ? 'configured' : 'pending'
+      }
+      return 'configured'
+    },
+    // 打开发起流程配置弹窗
+    openNodeConfigDialog(node) {
+      this.currentConfigNode = node
+      const existingConfig = this.nodeConfigs[node.id] || {}
+      // 数组必须显式展开成新数组，否则 el-select 双向绑定会污染 nodeConfigs
+      this.nodeConfigForm = {
+        nodeHandlerId: existingConfig.nodeHandlerId || null,
+        nodeHandlerName: existingConfig.nodeHandlerName || '',
+        nodeTenantIds: existingConfig.nodeTenantIds ? [...existingConfig.nodeTenantIds] : []
+      }
+      this.nodeConfigDialogVisible = true
+    },
+    // 确认节点配置
+    confirmNodeConfig() {
+      const node = this.currentConfigNode
+      if (!node) return
+
+      // 【关键】Vue 2 $set 对新 key 的响应式有 bug，改为替换整个对象引用强制 computed 重新计算
+      const newConfigs = { ...this.nodeConfigs }
+
+      // 校验动态用户节点
+      if (node.handlerType === 'dynamic') {
+        if (!this.nodeConfigForm.nodeHandlerId) {
+          this.$message.warning('请选择审批人')
+          return
+        }
+        const selectedUser = this.currentUserList.find(u => u.id.toString() === String(this.nodeConfigForm.nodeHandlerId))
+        newConfigs[node.id] = {
+          nodeHandlerId: String(this.nodeConfigForm.nodeHandlerId),
+          nodeHandlerName: selectedUser ? selectedUser.username : '',
+          nodeTenantIds: []
+        }
+      }
+
+      // 校验多租户审批节点
+      if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
+        if (!this.nodeConfigForm.nodeTenantIds || this.nodeConfigForm.nodeTenantIds.length === 0) {
+          this.$message.warning('请选择可审批租户')
+          return
+        }
+        newConfigs[node.id] = {
+          nodeHandlerId: null,
+          nodeHandlerName: '',
+          // 数组必须展开，防止 el-select 直接修改 nodeConfigs 内部数组
+          nodeTenantIds: [...this.nodeConfigForm.nodeTenantIds]
+        }
+      }
+
+      // 用户节点和普通角色节点：无需额外配置
+      if (node.handlerType === 'user' || (node.handlerType === 'role' && node.moduleCode !== 'bi_wx_product')) {
+        newConfigs[node.id] = {
+          nodeHandlerId: null,
+          nodeHandlerName: '',
+          nodeTenantIds: []
+        }
+      }
+
+      // 替换引用，触发所有依赖 nodeConfigs 的 computed 和 watcher 重新计算
+      this.nodeConfigs = newConfigs
+
+      this.nodeConfigDialogVisible = false
+      this.$message.success('节点配置已保存')
+    },
+    // 获取节点审批人类型文本
+    getNodeHandlerTypeText(handlerType) {
+      const typeMap = {
+        role: '按角色审批（多租户节点）',
+        user: '按指定用户审批',
+        dynamic: '动态指定审批人'
+      }
+      return typeMap[handlerType] || handlerType
     },
     // 加载流程参数配置
     async loadFlowParams(flowId) {
@@ -632,21 +945,51 @@ export default {
         // TODO: 如果有文件类型的参数，需要先上传文件
 
         const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
-        // 处理动态用户处理人数据
-        const dynamicHandlerData = this.dynamicHandlers.map(h => ({
-          nodeKey: h.nodeKey,
-          handlerId: h.handlerId ? parseInt(h.handlerId) : null,
-          handlerName: h.handlerName
-        }))
+
+        // 收集所有审批节点的配置信息
+        const nodeConfigsData = []
+        for (const node of this.approvalNodes) {
+          const config = this.nodeConfigs[node.id] || {}
+          nodeConfigsData.push({
+            nodeKey: node.nodeKey,
+            nodeId: node.id,
+            nodeName: node.name,
+            handlerType: node.handlerType,
+            handlerId: config.nodeHandlerId ? parseInt(config.nodeHandlerId) : null,
+            handlerName: config.nodeHandlerName || '',
+            tenantIds: config.nodeTenantIds || []
+          })
+        }
+
+        // 合并动态处理人数据：后端只读 dynamicHandlers 字段
+        // 以 nodeConfigsData 为准（用户配置的 handlerId），而不是 this.dynamicHandlers（后端数据库旧值）
+        const dynamicHandlerData = nodeConfigsData
+          .filter(cfg => cfg.handlerType === 'dynamic')
+          .map(cfg => ({
+            nodeKey: cfg.nodeKey,
+            handlerId: cfg.handlerId,
+            handlerName: cfg.handlerName
+          }))
+
+        // 流程所属租户（仅多租户模块需要）
+        const instanceTenantId = this.selectedFlowIsMultiTenant ? this.startFlowForm.tenantId : null
+
         await startFlow({
           flowId: this.startFlowForm.flowId,
           instanceName: this.startFlowForm.instanceName,
-          tenantId: this.startFlowForm.needTenant ? this.nodeTenants[0] : null,
+          tenantId: instanceTenantId,
           attachmentUrl: attachmentUrl,
           attachmentName: attachmentName,
           params: paramValues,
           dynamicHandlers: dynamicHandlerData,
-          nodeTenants: this.startFlowForm.needTenant ? this.nodeTenants : null
+          nodeConfigs: nodeConfigsData,
+          // 多租户审批节点：顶层字段，后端要求
+          nodeTenants: nodeConfigsData.reduce((acc, cfg) => {
+            if (cfg.tenantIds && cfg.tenantIds.length > 0) {
+              cfg.tenantIds.forEach(tid => { if (!acc.includes(tid)) acc.push(tid) })
+            }
+            return acc
+          }, [])
         }, userId)
 
         this.$message.success('流程发起成功')
@@ -708,5 +1051,70 @@ export default {
 .param-form-content {
   max-height: 400px;
   overflow-y: auto;
+}
+
+.node-config-list {
+  max-height: 350px;
+  overflow-y: auto;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.node-config-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.node-config-item:last-child {
+  border-bottom: none;
+}
+
+.node-config-item-left {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.node-name {
+  font-size: 14px;
+  color: #303133;
+  font-weight: 500;
+}
+
+.node-config-item-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.config-status {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.config-status.configured {
+  color: #67c23a;
+}
+
+.config-status.pending {
+  color: #e6a23c;
+}
+
+.node-config-dialog-content {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.submit-block-reason {
+  margin-left: 12px;
+  font-size: 12px;
+  color: #e6a23c;
+  vertical-align: middle;
 }
 </style>
