@@ -16,8 +16,7 @@
       </div>
 
       <el-table :data="tableData" row-key="id" v-loading="tableLoading"
-        class="modern-table modern-tree-table"
-        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }">
+        class="modern-table">
         <el-table-column prop="typeName" label="类型名称" min-width="180"></el-table-column>
         <el-table-column prop="typeCode" label="类型编码" min-width="150"></el-table-column>
         <el-table-column prop="sort" label="排序" width="80"></el-table-column>
@@ -28,15 +27,15 @@
           </template>
         </el-table-column>
         <el-table-column prop="remark" label="备注" min-width="150" show-overflow-tooltip></el-table-column>
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="260">
           <template slot-scope="scope">
-            <div class="table-actions">
-              <el-button size="mini" type="text" icon="el-icon-plus"
-                @click="handleAddChild(scope.row)">添加子类型</el-button>
-              <el-button size="mini" type="text" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
-              <el-button size="mini" type="text" icon="el-icon-delete" class="delete-btn"
-                @click="handleDelete(scope.row)">删除</el-button>
-            </div>
+              <div class="table-actions">
+                <el-button size="mini" type="text" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
+                <el-button size="mini" type="text" icon="el-icon-s-grid" class="allocate-btn"
+                  @click="handleAllocate(scope.row)">资产清单</el-button>
+                <el-button size="mini" type="text" icon="el-icon-delete" class="delete-btn"
+                  @click="handleDelete(scope.row)">删除</el-button>
+              </div>
           </template>
         </el-table-column>
       </el-table>
@@ -50,12 +49,6 @@
           <el-select v-model="form.moduleCode" placeholder="请选择所属模块" style="width: 100%">
             <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
           </el-select>
-        </el-form-item>
-        <el-form-item label="父级类型" prop="parentId">
-          <el-cascader v-model="parentIdPath" :options="treeOptions"
-            :props="{ expandTrigger: 'hover', label: 'typeName', value: 'id', checkStrictly: true, emitPath: false }"
-            placeholder="选择父级类型（顶级请留空）" clearable style="width: 100%">
-          </el-cascader>
         </el-form-item>
         <el-form-item label="类型名称" prop="typeName">
           <el-input v-model="form.typeName" placeholder="请输入资产类型名称" maxlength="64"></el-input>
@@ -99,19 +92,104 @@
         </el-button>
       </span>
     </el-dialog>
+
+    <!-- 资产清单弹窗 -->
+    <el-dialog title="资产清单" :visible.sync="allocateDialogVisible" width="900px" class="modern-dialog"
+      :close-on-click-modal="false">
+      <!-- 右上角新增按钮 -->
+      <div slot="title" class="allocate-dialog-title">
+        <span>资产清单</span>
+        <el-button type="primary" size="small" icon="el-icon-plus" @click="openAssetDialog"
+          class="dialog-add-btn">
+          新增资产
+        </el-button>
+      </div>
+      <div class="allocate-dialog-content">
+        <!-- 多租户模块：显示租户切换下拉框 -->
+        <div v-if="isMultiTenant" class="allocate-tenant-bar">
+          <span class="tenant-label">选择租户：</span>
+          <el-select v-model="allocateTenantId" placeholder="请选择租户" clearable style="width: 300px;"
+            @change="handleAllocateTenantChange" :loading="tenantLoading">
+            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id">
+            </el-option>
+          </el-select>
+        </div>
+
+        <!-- 已分配资产列表 -->
+        <div class="allocated-section">
+          <div class="section-header">
+            <span class="section-title">已分配资产</span>
+            <span class="section-tip">（共 {{ allocatedTotal }} 条）</span>
+          </div>
+          <el-table :data="allocatedAssets" v-loading="allocatedLoading" border max-height="360"
+            class="allocated-table">
+            <el-table-column prop="assetName" label="资产名称" min-width="160"></el-table-column>
+            <el-table-column prop="assetCode" label="资产编码" min-width="160"></el-table-column>
+            <el-table-column prop="assetDesc" label="资产描述" min-width="150" show-overflow-tooltip></el-table-column>
+            <el-table-column label="操作" width="100" fixed="right">
+              <template slot-scope="scope">
+                <el-button size="mini" type="text" icon="el-icon-delete" class="delete-btn"
+                  @click="handleDeleteAllocated(scope.row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-pagination v-if="allocatedTotal > 0" :total="allocatedTotal" :page.sync="allocatePageNum"
+            :limit.sync="allocatePageSize" layout="total, prev, pager, next" @current-change="loadAllocatedAssets"
+            style="margin-top: 10px; text-align: right;">
+          </el-pagination>
+          <div v-if="!allocatedLoading && allocatedAssets.length === 0" class="empty-tip">
+            暂无分配的资产，点击右上角「新增资产」添加
+          </div>
+        </div>
+      </div>
+    </el-dialog>
+
+    <!-- 新增资产弹窗 -->
+    <el-dialog title="新增资产" :visible.sync="assetDialogVisible" width="580px" class="modern-dialog"
+      :close-on-click-modal="false" @closed="handleAssetDialogClosed">
+      <el-form :model="allocateForm" ref="allocateForm" label-width="100px" class="modern-form">
+        <el-form-item label="资产名称" prop="assetName">
+          <el-input v-model="allocateForm.assetName" placeholder="请输入资产名称" maxlength="64"></el-input>
+        </el-form-item>
+        <el-form-item label="资产编码" prop="assetCode">
+          <el-input v-model="allocateForm.assetCode" placeholder="请输入资产编码" maxlength="64"></el-input>
+        </el-form-item>
+        <el-form-item label="资产描述" prop="assetDesc">
+          <el-input v-model="allocateForm.assetDesc" placeholder="选填，简要描述资产" maxlength="255"></el-input>
+        </el-form-item>
+        <el-form-item label="自定义参数" prop="customParams">
+          <el-input type="textarea" v-model="allocateForm.customParams"
+            placeholder='选填，JSON格式，如: {"cpu":"8核","mem":"16G"}'
+            :rows="4" maxlength="2000" show-word-limit style="font-family: monospace;"></el-input>
+          <div class="custom-params-tip">
+            <i class="el-icon-info"></i> 请输入标准JSON字符串，用于存储资产的额外配置信息
+          </div>
+        </el-form-item>
+      </el-form>
+      <span slot="footer" class="dialog-footer">
+        <el-button @click="assetDialogVisible = false" class="cancel-btn">取 消</el-button>
+        <el-button type="primary" @click="handleAddAllocatedAsset" :loading="allocateSubmitLoading" class="submit-btn">
+          {{ allocateSubmitLoading ? '添加中...' : '确 定' }}
+        </el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
 <script>
 import {
-  getAssetTypeTree,
-  getAssetTypeTreeOptions,
+  getAssetTypeList,
   addAssetType,
   updateAssetType,
-  deleteAssetTypeCascade,
+  deleteAssetType,
   updateAssetTypeStatus,
-  checkAssetTypeCode
+  checkAssetTypeCode,
+  getAllocatedAssets,
+  allocateAsset,
+  deleteAllocatedAsset,
+  checkModuleMultiTenant
 } from '@/api/modules'
+import { getTenantList } from '@/api/tenant'
 
 export default {
   name: 'AssetTypeManagement',
@@ -139,8 +217,6 @@ export default {
       dialogType: 'add',
       dialogTitle: '新增资产类型',
       submitLoading: false,
-      treeOptions: [],
-      parentIdPath: null,
       codeChecking: false,
       codeExists: false,
       searchForm: {
@@ -148,7 +224,6 @@ export default {
       },
       form: {
         id: null,
-        parentId: 0,
         typeName: '',
         typeCode: '',
         sort: 0,
@@ -176,6 +251,26 @@ export default {
           validator: validateCode,
           trigger: 'blur'
         }]
+      },
+      // 分配资产弹窗
+      allocateDialogVisible: false,
+      assetDialogVisible: false,            // 新增资产弹窗
+      allocateCurrentRow: null,          // 当前操作的资产类型行
+      isMultiTenant: false,               // 当前模块是否多租户
+      tenantLoading: false,
+      tenantList: [],
+      allocateTenantId: null,             // 分配资产时选择的租户
+      allocatedAssets: [],                // 已分配资产列表
+      allocatedLoading: false,
+      allocatedTotal: 0,
+      allocatePageNum: 1,
+      allocatePageSize: 10,
+      allocateSubmitLoading: false,
+      allocateForm: {
+        assetName: '',
+        assetCode: '',
+        assetDesc: '',
+        customParams: ''                 // 自定义参数 JSON
       }
     }
   },
@@ -196,13 +291,18 @@ export default {
     this.refreshModules()
     this.searchForm.moduleCode = this.currentModule
     this.loadData()
-    this.loadTreeOptions()
   },
   watch: {
     currentModule(newVal) {
       this.searchForm.moduleCode = newVal
       this.loadData()
-      this.loadTreeOptions()
+    },
+    // 多租户模块：租户切换时重新加载资产列表
+    allocateTenantId() {
+      if (this.allocateDialogVisible) {
+        this.allocatePageNum = 1
+        this.loadAllocatedAssets()
+      }
     }
   },
   methods: {
@@ -212,28 +312,20 @@ export default {
     loadData() {
       this.tableLoading = true
       const moduleCode = this.searchForm.moduleCode || this.currentModule
-      getAssetTypeTree(moduleCode).then(res => {
+      getAssetTypeList(moduleCode).then(res => {
         this.tableData = res.data || []
       }).finally(() => {
         this.tableLoading = false
       })
     },
-    loadTreeOptions() {
-      const moduleCode = this.searchForm.moduleCode || this.currentModule
-      getAssetTypeTreeOptions(moduleCode).then(res => {
-        this.treeOptions = res.data || []
-      })
-    },
     handleModuleChange() {
       this.loadData()
-      this.loadTreeOptions()
     },
     handleAdd() {
       this.dialogType = 'add'
       this.dialogTitle = '新增资产类型'
       this.form = {
         id: null,
-        parentId: 0,
         typeName: '',
         typeCode: '',
         sort: 0,
@@ -241,25 +333,6 @@ export default {
         remark: '',
         moduleCode: this.searchForm.moduleCode || this.currentModule
       }
-      this.parentIdPath = null
-      this.codeExists = false
-      this.dialogVisible = true
-      this.loadTreeOptions()
-    },
-    handleAddChild(row) {
-      this.dialogType = 'add'
-      this.dialogTitle = '添加子类型'
-      this.form = {
-        id: null,
-        parentId: row.id,
-        typeName: '',
-        typeCode: '',
-        sort: 0,
-        status: 1,
-        remark: '',
-        moduleCode: row.moduleCode
-      }
-      this.parentIdPath = row.id
       this.codeExists = false
       this.dialogVisible = true
     },
@@ -268,7 +341,6 @@ export default {
       this.dialogTitle = '编辑资产类型'
       this.form = {
         id: row.id,
-        parentId: row.parentId,
         typeName: row.typeName,
         typeCode: row.typeCode,
         sort: row.sort,
@@ -276,7 +348,6 @@ export default {
         remark: row.remark,
         moduleCode: row.moduleCode
       }
-      this.parentIdPath = row.parentId === 0 ? null : row.parentId
       this.codeExists = false
       this.dialogVisible = true
     },
@@ -299,14 +370,11 @@ export default {
         if (this.codeExists) return
 
         this.submitLoading = true
-        this.form.parentId = this.parentIdPath === null ? 0 : this.parentIdPath
-
         const fn = this.dialogType === 'add' ? addAssetType : updateAssetType
         fn(this.form).then(() => {
           this.$message.success(this.dialogType === 'add' ? '新增成功' : '修改成功')
           this.dialogVisible = false
           this.loadData()
-          this.loadTreeOptions()
         }).catch(err => {
           if (err.message) {
             this.$message.error(err.message)
@@ -317,20 +385,15 @@ export default {
       })
     },
     handleDelete(row) {
-      const message = row.children && row.children.length > 0
-        ? `该类型下还有 ${row.children.length} 个子类型，确认删除该类型及所有子类型吗？`
-        : `确认删除【${row.typeName}】吗？`
-
-      this.$confirm(message, '提示', {
+      this.$confirm(`确认删除【${row.typeName}】吗？`, '提示', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
         type: 'warning',
         customClass: 'modern-confirm'
       }).then(() => {
-        deleteAssetTypeCascade(row.id).then(() => {
+        deleteAssetType(row.id).then(() => {
           this.$message.success('删除成功')
           this.loadData()
-          this.loadTreeOptions()
         })
       }).catch(() => { })
     },
@@ -342,6 +405,145 @@ export default {
     handleDialogClosed() {
       this.$refs.form.resetFields()
       this.codeExists = false
+    },
+    // 打开分配资产弹窗
+    async handleAllocate(row) {
+      this.allocateCurrentRow = row
+      this.allocateDialogVisible = true
+      this.allocateTenantId = null
+      this.allocatedAssets = []
+      this.allocatedTotal = 0
+      this.resetAllocateForm()
+
+      // 检查当前模块是否多租户
+      const moduleCode = row.moduleCode || this.searchForm.moduleCode || this.currentModule
+      try {
+        const res = await checkModuleMultiTenant(moduleCode)
+        this.isMultiTenant = res.data === true
+        if (this.isMultiTenant) {
+          this.loadTenantList()
+        } else {
+          this.tenantList = []
+          // 非多租户模块直接加载数据（watch allocateTenantId 不会触发，因为值为 null）
+          this.loadAllocatedAssets()
+        }
+      } catch (e) {
+        console.error('检查多租户失败', e)
+        this.isMultiTenant = false
+        this.tenantList = []
+        this.loadAllocatedAssets()
+      }
+    },
+    // 打开新增资产弹窗
+    openAssetDialog() {
+      this.assetDialogVisible = true
+    },
+    // 新增资产弹窗关闭后重置表单
+    handleAssetDialogClosed() {
+      this.resetAllocateForm()
+    },
+    // 加载租户列表
+    loadTenantList() {
+      this.tenantLoading = true
+      getTenantList({}).then(res => {
+        this.tenantList = res.data || []
+        // 多租户模块默认选中第一个租户
+        if (this.tenantList.length > 0) {
+          this.allocateTenantId = this.tenantList[0].id
+        }
+      }).finally(() => {
+        this.tenantLoading = false
+      })
+    },
+    // 租户切换时重新加载资产列表
+    handleAllocateTenantChange() {
+      this.allocatePageNum = 1
+      this.loadAllocatedAssets()
+    },
+    // 加载已分配的资产
+    loadAllocatedAssets() {
+      if (!this.allocateCurrentRow) return
+      const moduleCode = this.allocateCurrentRow.moduleCode || this.searchForm.moduleCode || this.currentModule
+      const params = {
+        moduleCode,
+        typeId: this.allocateCurrentRow.id,
+        pageNum: this.allocatePageNum,
+        pageSize: this.allocatePageSize
+      }
+      if (this.isMultiTenant && this.allocateTenantId) {
+        params.tenantId = this.allocateTenantId
+      }
+      this.allocatedLoading = true
+      getAllocatedAssets(params).then(res => {
+        this.allocatedAssets = res.data?.records || res.data || []
+        this.allocatedTotal = res.data?.total || 0
+      }).finally(() => {
+        this.allocatedLoading = false
+      })
+    },
+    // 重置新增资产表单
+    resetAllocateForm() {
+      this.allocateForm = {
+        assetName: '',
+        assetCode: '',
+        assetDesc: '',
+        customParams: ''
+      }
+    },
+    // 新增分配资产
+    handleAddAllocatedAsset() {
+      if (!this.allocateForm.assetName) {
+        this.$message.error('请输入资产名称')
+        return
+      }
+      if (!this.allocateForm.assetCode) {
+        this.$message.error('请输入资产编码')
+        return
+      }
+      // 校验 customParams 为合法 JSON
+      if (this.allocateForm.customParams) {
+        try {
+          JSON.parse(this.allocateForm.customParams)
+        } catch (e) {
+          this.$message.error('自定义参数格式不正确，请输入标准JSON字符串')
+          return
+        }
+      }
+      const moduleCode = this.allocateCurrentRow.moduleCode || this.searchForm.moduleCode || this.currentModule
+      const data = {
+        moduleCode,
+        typeId: this.allocateCurrentRow.id,
+        assetName: this.allocateForm.assetName,
+        assetCode: this.allocateForm.assetCode,
+        assetDesc: this.allocateForm.assetDesc,
+        customParams: this.allocateForm.customParams || null
+      }
+      if (this.isMultiTenant && this.allocateTenantId) {
+        data.tenantId = this.allocateTenantId
+      }
+      this.allocateSubmitLoading = true
+      allocateAsset(data).then(() => {
+        this.$message.success('资产添加成功')
+        this.assetDialogVisible = false
+        this.resetAllocateForm()
+        this.loadAllocatedAssets()
+      }).finally(() => {
+        this.allocateSubmitLoading = false
+      })
+    },
+    // 删除已分配的资产
+    handleDeleteAllocated(row) {
+      this.$confirm(`确认删除资产「${row.assetName}」吗？`, '提示', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+        customClass: 'modern-confirm'
+      }).then(() => {
+        deleteAllocatedAsset(row.id).then(() => {
+          this.$message.success('删除成功')
+          this.loadAllocatedAssets()
+        })
+      }).catch(() => { })
     }
   }
 }
@@ -396,36 +598,22 @@ export default {
   padding: 10px 20px;
 }
 
-.modern-tree-table {
-  width: 100%;
-}
-
-::v-deep .modern-tree-table .el-table__header th {
+::v-deep .modern-table .el-table__header th {
   background: #F8F9FA !important;
   color: #64748B;
   font-weight: 600;
 }
 
-::v-deep .modern-tree-table .el-table__row {
+::v-deep .modern-table .el-table__row {
   height: 52px;
 }
 
-::v-deep .modern-tree-table .el-table__row:hover > td {
+::v-deep .modern-table .el-table__row:hover > td {
   background: #F9FAFB !important;
 }
 
-::v-deep .modern-tree-table .el-table__row--striped > td {
+::v-deep .modern-table .el-table__row--striped > td {
   background: #FAFBFC !important;
-}
-
-::v-deep .modern-tree-table .el-table__expand-icon {
-  color: #64748B;
-  font-size: 14px;
-}
-
-::v-deep .modern-tree-table .el-table__expand-icon--expanded {
-  transform: rotate(90deg);
-  transition: transform 0.3s ease-in-out;
 }
 
 .table-actions .el-button {
@@ -439,6 +627,10 @@ export default {
 
 .table-actions .el-button--text:hover {
   color: #3672E0;
+}
+
+.table-actions .allocate-btn:hover {
+  color: #67c23a;
 }
 
 .table-actions .delete-btn:hover {
@@ -523,5 +715,89 @@ export default {
 .submit-btn {
   border-radius: 6px;
   padding: 10px 24px;
+}
+
+/* ===================== 分配资产弹窗样式 ===================== */
+.allocate-dialog-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 40px;   /* 避免与右上角关闭图标重叠 */
+  width: 100%;
+}
+
+.dialog-add-btn {
+  border-radius: 4px;
+  padding: 7px 16px;
+}
+
+.allocate-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.allocate-tenant-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #f5f7fa;
+  border-radius: 6px;
+  border: 1px solid #e4e7ed;
+}
+
+.tenant-label {
+  font-size: 14px;
+  color: #606266;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.allocated-section {
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  padding: 12px;
+  background: #fafafa;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.section-tip {
+  font-size: 12px;
+  color: #909399;
+}
+
+.allocated-table {
+  background: #fff;
+  border-radius: 4px;
+}
+
+.empty-tip {
+  text-align: center;
+  color: #909399;
+  font-size: 13px;
+  padding: 20px 0;
+}
+
+.custom-params-tip {
+  font-size: 11px;
+  color: #909399;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.4;
 }
 </style>

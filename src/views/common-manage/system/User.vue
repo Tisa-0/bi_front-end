@@ -134,18 +134,35 @@
         </el-dialog>
 
         <!-- 资产管理弹窗 -->
-        <el-dialog :title="assetDialogTitle" :visible.sync="assetDialogVisible" width="900px" top="5vh"
-            class="modern-dialog asset-dialog" :close-on-click-modal="false">
-            <!-- 模块切换 -->
+        <el-dialog title="资产管理" :visible.sync="assetDialogVisible" width="900px" top="5vh"
+            class="modern-dialog asset-dialog" :close-on-click-modal="false"
+            @closed="handleAssetDialogClosed">
+            <!-- 模块/资产类型/租户筛选栏 -->
             <div class="asset-header">
-                <div class="module-select">
-                    <span class="module-label">选择模块：</span>
-                    <el-select v-model="currentAssetModule" placeholder="选择模块" style="width: 150px;"
-                        @change="handleModuleChange">
-                        <el-option label="BI工作台" value="bi_workstation"></el-option>
-                        <el-option label="灵活查询中心" value="B"></el-option>
-                        <el-option label="产品智能定制" value="bi_wx_product"></el-option>
-                    </el-select>
+                <div class="filter-row">
+                    <div class="filter-item">
+                        <span class="filter-label">选择模块：</span>
+                        <el-select v-model="assetModuleCode" placeholder="请选择模块" style="width: 160px;"
+                            @change="handleAssetModuleChange" clearable>
+                            <el-option v-for="item in assetModules" :key="item.code" :label="item.label" :value="item.code"></el-option>
+                        </el-select>
+                    </div>
+                    <div class="filter-item" v-if="assetModuleCode">
+                        <span class="filter-label">资产类型：</span>
+                        <el-select v-model="assetTypeId" placeholder="全部类型" style="width: 180px;"
+                            @change="handleAssetTypeChange" clearable>
+                            <el-option label="全部类型" :value="null"></el-option>
+                            <el-option v-for="item in assetTypeList" :key="item.id" :label="item.typeName" :value="item.id"></el-option>
+                        </el-select>
+                    </div>
+                    <div class="filter-item" v-if="assetModuleCode && assetModuleIsMultiTenant">
+                        <span class="filter-label">选择租户：</span>
+                        <el-select v-model="assetTenantId" placeholder="请选择租户" style="width: 160px;"
+                            @change="handleAssetTenantChange" clearable>
+                            <el-option v-for="item in assetTenantList" :key="item.tenantCode"
+                                :label="item.tenantName" :value="item.tenantCode"></el-option>
+                        </el-select>
+                    </div>
                 </div>
             </div>
 
@@ -162,7 +179,6 @@
                         <el-table-column type="selection" width="50"></el-table-column>
                         <el-table-column prop="assetCode" label="资产编码" width="120"></el-table-column>
                         <el-table-column prop="assetName" label="资产名称" min-width="120"></el-table-column>
-                        <el-table-column prop="assetType" label="资产类型" width="80"></el-table-column>
                     </el-table>
                     <div class="bind-actions">
                         <el-button type="primary" size="small" :disabled="selectedAvailableAssets.length === 0"
@@ -182,7 +198,6 @@
                         class="asset-table">
                         <el-table-column prop="assetCode" label="资产编码" width="120"></el-table-column>
                         <el-table-column prop="assetName" label="资产名称" min-width="120"></el-table-column>
-                        <el-table-column prop="assetType" label="资产类型" width="80"></el-table-column>
                         <el-table-column prop="createTime" label="绑定时间" width="160"></el-table-column>
                         <el-table-column label="操作" width="80" fixed="right">
                             <template slot-scope="scope">
@@ -195,7 +210,7 @@
             </div>
 
             <!-- 空状态提示 -->
-            <div v-if="boundAssetList.length === 0 && !boundAssetLoading && availableAssetList.length === 0 && !availableAssetLoading"
+            <div v-if="assetModuleCode && boundAssetList.length === 0 && !boundAssetLoading && availableAssetList.length === 0 && !availableAssetLoading"
                 class="empty-tip">
                 <i class="el-icon-folder-opened"></i>
                 <p>该模块下暂无可用资产</p>
@@ -265,7 +280,8 @@ import {
     getUserOrgAuth,
     bindUserOrgAuth,
     getBankOrgTree,
-    getModuleListEnabled
+    getModuleListEnabled,
+    getAssetTypeTreeOptions
 } from '@/api/modules'
 export default {
     name: 'UserManagement',
@@ -324,11 +340,16 @@ export default {
             roleDialogTenantList: [],
             roleDialogRoles: [],
             selectedRoles: [],
-            // 资产管理相关数据
+            // 资产管理弹窗
             assetDialogVisible: false,
-            assetDialogTitle: '',
             currentAssetUser: null,
-            currentAssetModule: 'bi_workstation',
+            assetModuleCode: '',             // 选中的模块编码
+            assetTypeId: null,               // 选中的资产类型ID
+            assetTenantId: null,             // 选中的租户编码
+            assetModules: [],                // 弹窗内可选模块列表（从接口加载）
+            assetModuleIsMultiTenant: false, // 当前选中模块是否多租户
+            assetTypeList: [],               // 当前模块下的资产类型列表
+            assetTenantList: [],             // 租户列表
             // 已绑定资产列表
             boundAssetList: [],
             boundAssetLoading: false,
@@ -688,48 +709,132 @@ export default {
             this.$refs.form.resetFields()
         },
         // ==================== 资产管理相关方法 ====================
-        handleManageAsset(row) {
+        async handleManageAsset(row) {
             this.currentAssetUser = row
-            this.currentAssetModule = 'bi_workstation'
-            this.assetDialogTitle = `【${row.username}】的资产管理`
             this.assetDialogVisible = true
+            // 重置筛选条件
+            this.assetModuleCode = ''
+            this.assetTypeId = null
+            this.assetTenantId = null
+            this.assetModules = []
+            this.assetModuleIsMultiTenant = false
+            this.assetTypeList = []
+            this.assetTenantList = []
+            this.boundAssetList = []
+            this.availableAssetList = []
             this.selectedAvailableAssets = []
+            // 加载模块列表
+            await this.loadAssetModules()
+        },
+        // 加载弹窗内模块列表
+        async loadAssetModules() {
+            const res = await getModuleListEnabled()
+            const list = res.data || []
+            this.assetModules = list.map(item => ({
+                code: item.moduleCode,
+                label: item.moduleName,
+                multiTenant: item.multiTenant
+            }))
+        },
+        // 资产管理弹窗 - 模块切换
+        async handleAssetModuleChange() {
+            this.assetTypeId = null
+            this.assetTenantId = null
+            this.assetTypeList = []
+            this.assetTenantList = []
+            this.boundAssetList = []
+            this.availableAssetList = []
+            this.selectedAvailableAssets = []
+            if (!this.assetModuleCode) {
+                this.assetModuleIsMultiTenant = false
+                return
+            }
+            // 判断是否多租户
+            const selected = this.assetModules.find(item => item.code === this.assetModuleCode)
+            this.assetModuleIsMultiTenant = !!(selected && selected.multiTenant === 1)
+            // 加载资产类型
+            await this.loadAssetTypes()
+            // 如果是多租户模块，加载租户列表
+            if (this.assetModuleIsMultiTenant) {
+                await this.loadAssetTenants()
+            }
+        },
+        // 加载资产类型列表
+        async loadAssetTypes() {
+            if (!this.assetModuleCode) return
+            const res = await getAssetTypeTreeOptions(this.assetModuleCode)
+            // 将树形结构扁平化为列表（取所有节点）
+            const flatten = (nodes) => {
+                const result = []
+                const traverse = (list) => {
+                    for (const node of list) {
+                        result.push({ id: node.id, typeName: node.typeName })
+                        if (node.children && node.children.length > 0) {
+                            traverse(node.children)
+                        }
+                    }
+                }
+                traverse(res.data || [])
+                return result
+            }
+            this.assetTypeList = flatten(res.data || [])
+        },
+        // 加载租户列表（资产管理弹窗用）
+        async loadAssetTenants() {
+            const res = await getTenantList({})
+            this.assetTenantList = res.data || []
+        },
+        // 资产管理弹窗 - 资产类型切换
+        handleAssetTypeChange() {
             this.loadAssetData()
         },
-        handleModuleChange() {
-            this.pageNum = 1
-            this.selectedAvailableAssets = []
-            this.loadData()
-            this.loadRoles()
+        // 资产管理弹窗 - 租户切换
+        handleAssetTenantChange() {
+            this.loadAssetData()
         },
+        // 统一加载资产数据（已绑定 + 可选）
         loadAssetData() {
+            if (!this.assetModuleCode) return
             this.loadBoundAssets()
             this.loadAvailableAssets()
         },
         // 加载已绑定资产
         loadBoundAssets() {
-            if (!this.currentAssetUser) return
+            if (!this.currentAssetUser || !this.assetModuleCode) return
             this.boundAssetLoading = true
-            getUserAssetList({
+            const params = {
                 userId: this.currentAssetUser.id,
-                moduleCode: this.currentAssetModule,
+                moduleCode: this.assetModuleCode,
                 pageNum: 1,
                 pageSize: 100
-            }).then(res => {
-                this.boundAssetList = res.data.records || []
+            }
+            if (this.assetTypeId) {
+                params.typeId = this.assetTypeId
+            }
+            if (this.assetModuleIsMultiTenant && this.assetTenantId) {
+                params.tenantCode = this.assetTenantId
+            }
+            getUserAssetList(params).then(res => {
+                this.boundAssetList = res.data?.records || res.data || []
             }).finally(() => {
                 this.boundAssetLoading = false
             })
         },
         // 加载可选资产
         loadAvailableAssets() {
-            if (!this.currentAssetUser) return
+            if (!this.currentAssetUser || !this.assetModuleCode) return
             this.availableAssetLoading = true
-            getAvailableAssets({
-                moduleCode: this.currentAssetModule,
+            const params = {
+                moduleCode: this.assetModuleCode,
                 userId: this.currentAssetUser.id
-            }).then(res => {
-                // 过滤掉已绑定的资产
+            }
+            if (this.assetTypeId) {
+                params.typeId = this.assetTypeId
+            }
+            if (this.assetModuleIsMultiTenant && this.assetTenantId) {
+                params.tenantCode = this.assetTenantId
+            }
+            getAvailableAssets(params).then(res => {
                 const boundIds = this.boundAssetList.map(item => item.assetId)
                 this.availableAssetList = (res.data || []).filter(item => !boundIds.includes(item.id))
             }).finally(() => {
@@ -746,13 +851,19 @@ export default {
                 this.$message.warning('请选择要绑定的资产')
                 return
             }
-
             const assetIds = this.selectedAvailableAssets.map(item => item.id)
-            bindUserAssets({
+            const data = {
                 userId: this.currentAssetUser.id,
-                moduleCode: this.currentAssetModule,
+                moduleCode: this.assetModuleCode,
                 assetIds: assetIds
-            }).then(() => {
+            }
+            if (this.assetTypeId) {
+                data.typeId = this.assetTypeId
+            }
+            if (this.assetModuleIsMultiTenant && this.assetTenantId) {
+                data.tenantCode = this.assetTenantId
+            }
+            bindUserAssets(data).then(() => {
                 this.$message.success('绑定成功')
                 this.selectedAvailableAssets = []
                 this.loadAssetData()
@@ -775,6 +886,20 @@ export default {
                     this.$message.error(err.msg || '解绑失败')
                 })
             }).catch(() => { })
+        },
+        // 弹窗关闭
+        handleAssetDialogClosed() {
+            this.currentAssetUser = null
+            this.assetModuleCode = ''
+            this.assetTypeId = null
+            this.assetTenantId = null
+            this.assetModules = []
+            this.assetModuleIsMultiTenant = false
+            this.assetTypeList = []
+            this.assetTenantList = []
+            this.boundAssetList = []
+            this.availableAssetList = []
+            this.selectedAvailableAssets = []
         }
     }
 }
@@ -1129,16 +1254,25 @@ export default {
     margin-bottom: 16px;
 }
 
-.module-select {
+.filter-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 16px;
+    flex-wrap: wrap;
+    width: 100%;
 }
 
-.module-label {
+.filter-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.filter-label {
     color: #4E5969;
     font-weight: 500;
     font-size: 14px;
+    white-space: nowrap;
 }
 
 /* 资产绑定容器 */

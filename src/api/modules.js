@@ -587,17 +587,9 @@ export function getBankOrgDescendants(id) {
 }
 
 // ===================== 资产类型管理 =====================
-export function getAssetTypeTree(moduleCode) {
+export function getAssetTypeList(moduleCode) {
   return request({
-    url: '/asset-type/tree',
-    method: 'get',
-    params: { moduleCode }
-  })
-}
-
-export function getAssetTypeTreeOptions(moduleCode) {
-  return request({
-    url: '/asset-type/treeOptions',
+    url: '/asset-type/list',
     method: 'get',
     params: { moduleCode }
   })
@@ -626,9 +618,9 @@ export function updateAssetType(data) {
   })
 }
 
-export function deleteAssetTypeCascade(id) {
+export function deleteAssetType(id) {
   return request({
-    url: `/asset-type/cascade/${id}`,
+    url: `/asset-type/${id}`,
     method: 'delete'
   })
 }
@@ -646,5 +638,50 @@ export function checkAssetTypeCode(typeCode, excludeId) {
     url: '/asset-type/checkCode',
     method: 'get',
     params: { typeCode, excludeId }
+  })
+}
+
+// ===================== 资产分配管理 =====================
+/**
+ * 分页获取指定模块+资产类型下分配的资产
+ * @param {object} params - { moduleCode, typeId, tenantId, pageNum, pageSize }
+ */
+export function getAllocatedAssets(params) {
+  return request({
+    url: '/asset/allocated/page',
+    method: 'get',
+    params
+  })
+}
+
+/**
+ * 新增分配资产（按模块+资产类型）
+ * @param {object} data - { moduleCode, typeId, tenantId, assetName, assetCode, assetDesc }
+ */
+export function allocateAsset(data) {
+  return request({
+    url: '/asset/allocate',
+    method: 'post',
+    data
+  })
+}
+
+/**
+ * 删除分配的资产
+ */
+export function deleteAllocatedAsset(id) {
+  return request({
+    url: `/asset/allocated/${id}`,
+    method: 'delete'
+  })
+}
+
+/**
+ * 获取模块的多租户标识
+ */
+export function checkModuleMultiTenant(moduleCode) {
+  return request({
+    url: `/module/isMultiTenant/${moduleCode}`,
+    method: 'get'
   })
 }

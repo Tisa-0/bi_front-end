@@ -12,14 +12,22 @@
             @change="handleModuleChange">
             <el-option v-for="mod in moduleList" :key="mod.code || mod.moduleCode" :label="mod.label || mod.moduleName" :value="mod.code || mod.moduleCode"></el-option>
           </el-select>
-          <el-select v-model="filterFlowId" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
-            @change="loadMyInitiated">
-            <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.id"></el-option>
+          <el-select v-model="filterTypeCode" placeholder="选择资产类型" clearable style="width: 150px; margin-right: 10px;"
+            :loading="assetTypeLoading" @change="handleAssetTypeChange">
+            <el-option v-for="t in assetTypeList" :key="t.id" :label="t.typeName" :value="t.typeCode"></el-option>
+          </el-select>
+          <el-select v-model="filterFlowCode" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
+            @change="handleFlowChange">
+            <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.flowCode"></el-option>
+          </el-select>
+          <el-select v-model="filterNodeKey" placeholder="选择审批节点" clearable style="width: 150px; margin-right: 10px;"
+            :loading="flowNodeLoading" :disabled="!filterFlowId" @change="handleNodeChange">
+            <el-option v-for="node in flowNodeOptions" :key="node.nodeKey" :label="node.nodeName" :value="node.nodeKey"></el-option>
           </el-select>
           <!-- 多租户模块显示租户选择器 -->
-          <el-select v-model="filterTenantId" placeholder="选择租户" clearable style="width: 150px;"
-            v-if="isMultiTenantModule" @change="loadMyInitiated">
-            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
+          <el-select v-model="filterTenantCode" placeholder="选择租户" clearable style="width: 150px;"
+            v-if="isMultiTenantModule" @change="handleTenantChange">
+            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
           </el-select>
         </div>
       </div>
@@ -28,6 +36,7 @@
       <el-table :data="initiatedList" v-loading="tableLoading" class="modern-table" stripe @row-click="viewDetail"
         row-class-name="clickable-row">
         <el-table-column prop="flowName" label="流程名称" min-width="150"></el-table-column>
+        <el-table-column prop="assetTypeName" label="资产类型" width="130"></el-table-column>
         <el-table-column prop="instanceName" label="实例名称" min-width="180"></el-table-column>
         <el-table-column prop="currentNodeName" label="当前节点" width="130"></el-table-column>
         <el-table-column prop="statusName" label="状态" width="100">
@@ -62,7 +71,7 @@
               <el-button size="mini" type="text" icon="el-icon-bell" class="notify-btn"
                 @click.stop="handleNotify(scope.row)" v-if="scope.row.statusName === '运行中' && scope.row.enableNotify === '1'">通知</el-button>
               <el-button size="mini" type="text" icon="el-icon-close" class="cancel-btn"
-                @click.stop="cancelFlow(scope.row)" v-if="scope.row.statusName === '运行中'">撤销</el-button>
+                @click.stop="cancelFlow(scope.row)" v-if="scope.row.canCancel">撤销</el-button>
             </div>
           </template>
         </el-table-column>
@@ -87,8 +96,8 @@
 </template>
 
 <script>
-import { myInitiated, cancelFlow as apiCancelFlow, listFlowDefinition, triggerNotify } from '@/api/flow'
-import { getModuleList } from '@/api/modules'
+import { queryFlow, cancelFlow as apiCancelFlow, listFlowDefinition, getFlowDefinitionDetail, triggerNotify } from '@/api/flow'
+import { getModuleList, getAssetTypeList } from '@/api/modules'
 import { getTenantList } from '@/api/tenant'
 
 export default {
@@ -106,12 +115,23 @@ export default {
       // 模块筛选
       moduleList: [],
       filterModuleCode: '',
-      // 流程筛选
+      // 资产类型筛选
+      assetTypeList: [],
+      filterAssetTypeId: null,
+      filterTypeCode: '',
+      assetTypeLoading: false,
+      // 流程筛选（flowCode 用于 API 查询，flowId 仅用于加载节点详情）
       flowList: [],
+      filterFlowCode: '',
       filterFlowId: null,
+      // 审批节点筛选
+      flowNodeOptions: [],
+      filterNodeKey: '',
+      flowNodeLoading: false,
       // 租户筛选
       tenantList: [],
-      filterTenantId: null
+      filterTenantId: null,
+      filterTenantCode: ''
     }
   },
   computed: {
@@ -150,16 +170,94 @@ export default {
     },
     // 模块选择变化时
     handleModuleChange() {
-      // 重置流程和租户筛选
+      // 重置流程、节点、租户和资产类型筛选
+      this.filterFlowCode = ''
       this.filterFlowId = null
       this.filterTenantId = null
+      this.filterTenantCode = ''
+      this.filterAssetTypeId = null
+      this.filterTypeCode = ''
+      this.filterNodeKey = ''
+      this.flowNodeOptions = []
+      this.assetTypeList = []
       // 如果切换到多租户模块，加载租户列表
       if (this.isMultiTenantModule) {
         this.loadTenantList()
       }
+      // 如果选择了模块，加载对应资产类型列表
+      if (this.filterModuleCode) {
+        this.loadAssetTypes(this.filterModuleCode)
+      }
       // 重新加载
       this.pagination.pageNum = 1
       this.loadMyInitiated()
+    },
+
+    // 流程选择变化时
+    handleFlowChange() {
+      // 重置节点筛选
+      this.filterNodeKey = ''
+      this.flowNodeOptions = []
+      // filterFlowCode 变化后，同步 filterFlowId（用于加载节点详情）
+      if (this.filterFlowCode) {
+        const selectedFlow = this.flowList.find(f => f.flowCode === this.filterFlowCode)
+        this.filterFlowId = selectedFlow ? selectedFlow.id : null
+        if (this.filterFlowId) {
+          this.loadFlowNodeOptions(this.filterFlowId)
+        }
+      } else {
+        this.filterFlowId = null
+      }
+      this.loadMyInitiated()
+    },
+
+    // 资产类型选择变化
+    handleAssetTypeChange() {
+      this.pagination.pageNum = 1
+      this.loadMyInitiated()
+    },
+    // 审批节点选择变化
+    handleNodeChange() {
+      this.pagination.pageNum = 1
+      this.loadMyInitiated()
+    },
+    // 租户选择变化
+    handleTenantChange() {
+      this.pagination.pageNum = 1
+      this.loadMyInitiated()
+    },
+
+    // 加载流程的审批节点列表
+    async loadFlowNodeOptions(flowId) {
+      this.flowNodeLoading = true
+      try {
+        const res = await getFlowDefinitionDetail(flowId)
+        const flowData = res.data || res
+        if (flowData && flowData.nodes && flowData.nodes.length > 0) {
+          this.flowNodeOptions = flowData.nodes.filter(node => node.nodeType === 'approve')
+        } else {
+          this.flowNodeOptions = []
+        }
+      } catch (e) {
+        console.error('加载流程节点失败', e)
+        this.flowNodeOptions = []
+      } finally {
+        this.flowNodeLoading = false
+      }
+    },
+
+    // 根据模块加载资产类型列表
+    async loadAssetTypes(moduleCode) {
+      this.assetTypeLoading = true
+      try {
+        const res = await getAssetTypeList(moduleCode)
+        this.assetTypeList = res.data || []
+      } catch (e) {
+        console.error('加载资产类型失败', e)
+        this.assetTypeList = []
+      } finally {
+        this.assetTypeLoading = false
+      }
     },
     // 分页大小变化
     handleSizeChange(val) {
@@ -190,17 +288,18 @@ export default {
     async loadMyInitiated() {
       this.tableLoading = true
       try {
-        const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
-        const res = await myInitiated(
-          userId,
-          this.filterModuleCode || null,
-          this.filterTenantId || null,
-          this.filterFlowId || null,
-          this.pagination.pageNum,
-          this.pagination.pageSize
-        )
+        const res = await queryFlow('myInitiated', {
+          userId: this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1,
+          moduleCode: this.filterModuleCode || null,
+          tenantCode: this.filterTenantCode || null,
+          flowCode: this.filterFlowCode || null,
+          typeCode: this.filterTypeCode || null,
+          nodeKey: this.filterNodeKey || null,
+          pageNum: this.pagination.pageNum,
+          pageSize: this.pagination.pageSize
+        })
         if (res.code === 200) {
-          this.initiatedList = res.data?.records || res.data?.list || []
+          this.initiatedList = res.data?.records || []
           this.total = res.data?.total || 0
         }
       } catch (error) {

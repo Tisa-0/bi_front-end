@@ -88,11 +88,38 @@ export function startFlow(data, userId) {
   });
 }
 
-export function myInitiated(userId, moduleCode, tenantId, flowId, pageNum, pageSize) {
+export function myInitiated(userId, moduleCode, tenantCode, flowId, typeCode, currentNodeKey, pageNum, pageSize) {
   return request({
     url: '/flow/instance/myInitiated',
     method: 'get',
-    params: { userId, moduleCode, tenantId, flowId, pageNum, pageSize }
+    params: { userId, moduleCode, tenantCode, flowId, typeCode, currentNodeKey, pageNum, pageSize }
+  });
+}
+
+/**
+ * 流程统一查询接口
+ * @param {string} queryType - 查询类型：pending | myApproval | myInitiated
+ * @param {object} params - 查询参数
+ * @param {number} params.userId - 用户ID
+ * @param {string} [params.flowCode] - 流程定义编码（优先，与 flowId 二选一）
+ * @param {number} [params.flowId] - 流程定义ID（与 flowCode 二选一）
+ * @param {string} [params.moduleCode] - 模块编码
+ * @param {string} [params.tenantCode] - 租户编码
+ * @param {number} [params.flowId] - 流程定义ID（与 flowCode 二选一）
+ * @param {string} [params.typeCode] - 资产类型编码
+ * @param {string} [params.nodeKey] - 审批节点Key
+ * @param {number} [params.taskStatus] - 任务状态（myApproval 有效：0=待处理 1=已处理 3=业务执行中 4=逻辑处理失败）
+ * @param {number} [params.pageNum] - 页码
+ * @param {number} [params.pageSize] - 每页条数
+ */
+export function queryFlow(queryType, params) {
+  return request({
+    url: '/flow/instance/query',
+    method: 'post',
+    data: {
+      queryType,
+      ...params
+    }
   });
 }
 
@@ -121,19 +148,19 @@ export function terminateFlow(instanceId, userId) {
 }
 
 // 流程任务相关接口
-export function myApproval(userId, taskStatus, moduleCode, tenantId, flowId, pageNum, pageSize) {
+export function myApproval(userId, taskStatus, moduleCode, tenantCode, flowId, typeCode, nodeKey, pageNum, pageSize) {
   return request({
     url: '/flow/task/myApproval',
     method: 'get',
-    params: { userId, taskStatus, moduleCode, tenantId, flowId, pageNum, pageSize }
+    params: { userId, taskStatus, moduleCode, tenantCode, flowId, typeCode, nodeKey, pageNum, pageSize }
   });
 }
 
-export function getPendingList(userId, moduleCode, tenantId, flowId, pageNum, pageSize) {
+export function getPendingList(userId, moduleCode, tenantCode, flowId, typeCode, nodeKey, pageNum, pageSize) {
   return request({
     url: '/flow/task/pending',
     method: 'get',
-    params: { userId, moduleCode, tenantId, flowId, pageNum, pageSize }
+    params: { userId, moduleCode, tenantCode, flowId, typeCode, nodeKey, pageNum, pageSize }
   });
 }
 
@@ -308,7 +335,26 @@ export function triggerNotify(instanceId, userId) {
 }
 
 /**
- * 【新增】获取角色+动态用户（role_dynamic_user）节点的候选用户列表
+ * 【管理员】查询所有在途流程任务（不分用户权限限制）
+ * @param {object} params - 查询参数
+ * @param {number} [params.taskStatus] - 任务状态
+ * @param {string} [params.moduleCode] - 模块编码
+ * @param {string} [params.tenantCode] - 租户编码
+ * @param {number} [params.flowId] - 流程定义ID
+ * @param {string} [params.flowCode] - 流程定义编码
+ * @param {string} [params.typeCode] - 资产类型编码
+ * @param {string} [params.nodeKey] - 审批节点Key
+ * @param {number} [params.pageNum] - 页码
+ * @param {number} [params.pageSize] - 每页条数
+ */
+export function adminFlowTasks(params) {
+  return request({
+    url: '/flow/task/admin/all',
+    method: 'get',
+    params
+  });
+}
+/**
  * @param {string} moduleCode - 模块编码
  * @param {string} roleIds - 逗号分隔的角色ID
  * @param {number|null} tenantId - 租户ID（可为null）

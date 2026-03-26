@@ -146,6 +146,12 @@ export const constantRoutes = [
         component: () => import('@/views/common-manage/module/BankOrgTree'),
         meta: { title: '银行机构树', icon: 'menu' }
       },
+      {
+        path: 'flow/admin',
+        name: 'FlowAdmin',
+        component: () => import('@/views/flow/admin/FlowAdmin'),
+        meta: { title: '流程管理', icon: 'flow' }
+      },
     ]
   },
   // 租户设计模块（产品智能定制）

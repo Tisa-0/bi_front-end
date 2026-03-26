@@ -6,14 +6,9 @@
       <el-input v-if="!currentFlowId" v-model="flowCode" placeholder="请输入流程编码"
         style="width: 200px; margin-left: 10px;"></el-input>
       <el-input v-else v-model="flowCode" placeholder="流程编码" style="width: 200px; margin-left: 10px;"></el-input>
-      <el-select v-model="flowModuleCode" placeholder="选择所属模块" style="width: 150px; margin-left: 10px;">
-        <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
-          :value="mod.moduleCode"></el-option>
-      </el-select>
-      <el-checkbox v-model="canInitiate" :true-label="1" :false-label="0"
-        style="margin-left: 20px;">允许主动发起</el-checkbox>
-      <el-checkbox v-model="needAttachment" :true-label="1" :false-label="0"
-        style="margin-left: 15px;">需要上传凭证</el-checkbox>
+      <el-button @click="openFlowAttrDialog" style="margin-left: 10px;" class="flow-attr-btn">
+        <i class="el-icon-setting"></i> 流程属性
+      </el-button>
       <el-button type="warning" @click="openParamDialog" style="margin-left: 10px;">
         <i class="el-icon-setting"></i> 流程参数
       </el-button>
@@ -278,6 +273,46 @@
       </div>
     </div>
 
+    <!-- 流程属性配置弹窗 -->
+    <el-dialog title="流程属性" :visible.sync="flowAttrDialogVisible" width="520px" :close-on-click-modal="false">
+      <el-form :model="flowAttrForm" label-width="120px" class="flow-attr-form">
+        <el-form-item label="流程所属模块">
+          <el-select v-model="flowAttrForm.moduleCode" placeholder="选择所属模块" style="width: 100%;" @change="onFlowModuleChange">
+            <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
+              :value="mod.moduleCode"></el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="流程所属资产">
+          <el-select v-model="flowAttrForm.assetTypeId" placeholder="请先选择模块" style="width: 100%;" clearable :loading="assetTypeLoading">
+            <el-option v-for="t in assetTypeList" :key="t.id" :label="t.typeName" :value="t.id"></el-option>
+          </el-select>
+          <div style="color: #909399; font-size: 12px; margin-top: 4px;">
+            关联资产类型后可对资产进行流程审批
+          </div>
+        </el-form-item>
+        <el-form-item label="允许主动发起">
+          <el-checkbox v-model="flowAttrForm.canInitiate" :true-label="1" :false-label="0">
+            允许主动发起
+          </el-checkbox>
+          <div style="color: #909399; font-size: 12px; margin-top: 4px;">
+            关闭后，发起人无法在流程列表中主动发起此流程
+          </div>
+        </el-form-item>
+        <el-form-item label="需要上传凭证">
+          <el-checkbox v-model="flowAttrForm.needAttachment" :true-label="1" :false-label="0">
+            需要上传凭证
+          </el-checkbox>
+          <div style="color: #909399; font-size: 12px; margin-top: 4px;">
+            开启后，发起流程时必须上传附件
+          </div>
+        </el-form-item>
+      </el-form>
+      <span slot="footer" class="dialog-footer">
+        <el-button @click="flowAttrDialogVisible = false" class="cancel-btn">取 消</el-button>
+        <el-button type="primary" @click="confirmFlowAttr" class="submit-btn">确 定</el-button>
+      </span>
+    </el-dialog>
+
     <!-- 流程参数配置弹窗 -->
     <el-dialog title="流程参数配置" :visible.sync="paramDialogVisible" width="900px" :close-on-click-modal="false">
       <div class="param-dialog-content">
@@ -350,7 +385,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { listFlowDefinition, saveFlowDefinition, updateFlowDefinition, getFlowDefinitionDetail, getFlowTemplateParams, saveFlowTemplateParams, checkFlowCode } from '@/api/flow'
 import { getUserList } from '@/api'
-import { getModuleList, getRoleList } from '@/api/modules'
+import { getModuleList, getRoleList, getAssetTypeList } from '@/api/modules'
 
 export default {
   name: 'FlowDesign',
@@ -359,8 +394,19 @@ export default {
       flowName: '',
       flowCode: '', // 流程编码（新增时可编辑，编辑时只读）
       flowModuleCode: '', // 流程所属模块
+      assetTypeId: null,  // 流程所属资产类型ID
       canInitiate: 1, // 是否允许主动发起（1允许，0不需要）
       needAttachment: 0, // 是否需要上传凭证（1需要，0不需要）
+      // 流程属性弹窗
+      flowAttrDialogVisible: false,
+      flowAttrForm: {
+        moduleCode: '',
+        assetTypeId: null,
+        canInitiate: 1,
+        needAttachment: 0
+      },
+      assetTypeList: [],     // 资产类型列表
+      assetTypeLoading: false,
       roleList: [],
       userList: [],
       moduleList: [], // 模块列表
@@ -418,6 +464,7 @@ export default {
         this.flowName = flow.flowName
         this.flowCode = flow.flowCode || ''
         this.flowModuleCode = flow.moduleCode || ''
+        this.assetTypeId = flow.assetTypeId || null
         this.currentFlowId = flow.id
         this.canInitiate = flow.canInitiate !== undefined && flow.canInitiate !== null ? flow.canInitiate : 1
         this.needAttachment = flow.needAttachment !== undefined && flow.needAttachment !== null ? flow.needAttachment : 0
@@ -1028,6 +1075,56 @@ export default {
       e.preventDefault()
     },
 
+    // 打开流程属性弹窗
+    openFlowAttrDialog() {
+      this.flowAttrForm = {
+        moduleCode: this.flowModuleCode,
+        assetTypeId: this.assetTypeId,
+        canInitiate: this.canInitiate,
+        needAttachment: this.needAttachment
+      }
+      // 如果已有模块值，先加载对应资产类型列表
+      if (this.flowAttrForm.moduleCode) {
+        this.loadAssetTypes(this.flowAttrForm.moduleCode)
+      } else {
+        this.assetTypeList = []
+      }
+      this.flowAttrDialogVisible = true
+    },
+
+    // 模块切换时重新加载资产类型列表
+    onFlowModuleChange() {
+      this.flowAttrForm.assetTypeId = null
+      if (this.flowAttrForm.moduleCode) {
+        this.loadAssetTypes(this.flowAttrForm.moduleCode)
+      } else {
+        this.assetTypeList = []
+      }
+    },
+
+    // 根据模块加载资产类型列表
+    async loadAssetTypes(moduleCode) {
+      this.assetTypeLoading = true
+      try {
+        const res = await getAssetTypeList(moduleCode)
+        this.assetTypeList = res.data || []
+      } catch (e) {
+        console.error('加载资产类型失败', e)
+        this.assetTypeList = []
+      } finally {
+        this.assetTypeLoading = false
+      }
+    },
+
+    // 确认流程属性
+    confirmFlowAttr() {
+      this.flowModuleCode = this.flowAttrForm.moduleCode
+      this.assetTypeId = this.flowAttrForm.assetTypeId
+      this.canInitiate = this.flowAttrForm.canInitiate
+      this.needAttachment = this.flowAttrForm.needAttachment
+      this.flowAttrDialogVisible = false
+    },
+
     // 打开流程参数配置弹窗
     async openParamDialog() {
       this.paramDialogVisible = true
@@ -1180,6 +1277,7 @@ export default {
         flowName: this.flowName,
         flowCode: this.flowCode || 'FLOW_' + Date.now(), // 使用用户输入的编码或自动生成
         moduleCode: this.flowModuleCode, // 流程所属模块
+        assetTypeId: this.assetTypeId, // 流程所属资产类型ID
         canInitiate: this.canInitiate,
         needAttachment: this.needAttachment,
         flowJson: JSON.stringify({
@@ -1760,6 +1858,35 @@ export default {
     flex: 1;
     padding: 0 12px;
   }
+}
+
+/* ===================== 流程属性弹窗 ===================== */
+.flow-attr-form {
+  padding: 10px 0;
+}
+
+.flow-attr-btn {
+  background-color: #1890ff;
+  border-color: #1890ff;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 10px 18px;
+  font-weight: 400;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.flow-attr-btn:hover,
+.flow-attr-btn:focus {
+  background-color: #40a9ff;
+  border-color: #40a9ff;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+}
+
+.flow-attr-btn:active {
+  background-color: #096dd9;
+  border-color: #096dd9;
+  color: #ffffff;
 }
 
 /* ===================== 流程参数弹窗 ===================== */
