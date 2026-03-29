@@ -160,11 +160,6 @@
         <el-dialog :title="approveForm.action === 'approve' ? '审批通过' : '审批驳回'" :visible.sync="dialogVisible"
             width="500px" class="modern-dialog" :close-on-click-modal="false">
             <el-form :model="approveForm" label-width="80px" class="modern-form">
-                <!-- 【新增】配置了业务执行模块时的提示 -->
-                <el-alert v-if="approveForm.action === 'approve' && hasExecuteModules" 
-                    title="该节点配置了业务执行模块，审批通过后状态将变为「业务执行中」，需等待调用 /flow/callback/complete 接口后才会变为「已完成」"
-                    type="info" :closable="false" show-icon style="margin-bottom: 15px;">
-                </el-alert>
                 <el-form-item label="审批意见">
                     <el-input type="textarea" v-model="approveForm.comment" rows="4"
                         placeholder="请输入审批意见（可选）"></el-input>

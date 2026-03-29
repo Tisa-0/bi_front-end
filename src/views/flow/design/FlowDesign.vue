@@ -73,7 +73,7 @@
                   </el-form-item>
 
                   <!-- 非开始/结束/逻辑节点：显示 nodeKey 输入框 -->
-                  <el-form-item label="节点key"
+                  <el-form-item label="节点编码"
                     v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end' && nodeForm.type !== 'logic_and' && nodeForm.type !== 'logic_or'">
                     <el-input v-model="nodeForm.nodeKey" placeholder="请输入唯一标识"></el-input>
                   </el-form-item>
@@ -207,7 +207,7 @@
               </el-form-item>
 
               <!-- 非开始/结束/逻辑节点：显示 nodeKey 输入框 -->
-              <el-form-item label="节点key"
+              <el-form-item label="节点编码"
                 v-if="nodeForm.type !== 'start' && nodeForm.type !== 'end' && nodeForm.type !== 'logic_and' && nodeForm.type !== 'logic_or'">
                 <el-input v-model="nodeForm.nodeKey" placeholder="请输入唯一标识"></el-input>
               </el-form-item>
@@ -593,10 +593,11 @@ export default {
         logic_or: { bg: '#e6fff0', border: '#67c23a' }
       }
 
-      // 逻辑与/逻辑或节点使用固定key
+      // 逻辑与/逻辑或节点使用固定key；审批节点自动编号为 nodeX（X从1开始）；其余节点默认空，由用户手动填写
       const fixedNodeKeys = {
         logic_and: 'logic_and',
-        logic_or: 'logic_or'
+        logic_or: 'logic_or',
+        approve: 'node' + (this.nodes.filter(n => n.type === 'approve').length + 1)
       }
 
       const nodeData = {

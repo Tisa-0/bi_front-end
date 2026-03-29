@@ -91,11 +91,13 @@
                         </el-tag>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" width="240" fixed="right">
+                <el-table-column label="操作" width="300" fixed="right">
                     <template slot-scope="scope">
                         <div class="table-actions">
                             <el-button size="mini" type="text" icon="el-icon-view"
                                 @click="viewDetail(scope.row)">详情</el-button>
+                            <el-button size="mini" type="text" icon="el-icon-back" class="rollback-btn"
+                                @click="handleRollback(scope.row)">回退</el-button>
                             <template v-if="activeTab === '0'">
                                 <el-button size="mini" type="text" icon="el-icon-check" class="approve-btn"
                                     @click="approve(scope.row, 'approve')">通过</el-button>
@@ -173,7 +175,7 @@
 </template>
 
 <script>
-import { adminFlowTasks, approveFlow as apiApproveFlow, listFlowDefinition, resetTaskStatus, getFlowDefinitionDetail } from '@/api/flow'
+import { adminFlowTasks, approveFlow as apiApproveFlow, listFlowDefinition, resetTaskStatus, getFlowDefinitionDetail, rollbackFlow as apiRollbackFlow } from '@/api/flow'
 import { getModuleList, getAssetTypeList } from '@/api/modules'
 import { getTenantList } from '@/api/tenant'
 
@@ -496,6 +498,23 @@ export default {
             }
         },
 
+        handleRollback(row) {
+            this.$confirm('确定要将该流程回退到上一步吗？', '提示', {
+                type: 'warning'
+            }).then(async () => {
+                try {
+                    const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
+                    const res = await apiRollbackFlow(row.instanceId, userId)
+                    this.$message.success(res.data || '回退成功')
+                    this.loadData()
+                } catch (error) {
+                    this.$message.error('回退失败')
+                }
+            }).catch(() => {
+                this.$message.info('已取消操作')
+            })
+        },
+
         formatDate(time) {
             if (!time) return ''
             const date = new Date(time)
@@ -612,6 +631,10 @@ export default {
 }
 
 .table-actions .reset-btn:hover {
+    color: #E6A23C;
+}
+
+.table-actions .rollback-btn:hover {
     color: #E6A23C;
 }
 

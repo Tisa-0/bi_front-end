@@ -354,6 +354,22 @@ export function adminFlowTasks(params) {
     params
   });
 }
+
+/**
+ * 【新增】回退流程到上一步
+ * 无论当前流程处于什么状态，都强制将流程回退到前一步，且前一步为"待处理"状态
+ * 可多次回退，直到第一个审批节点为待处理状态
+ * @param {number} instanceId - 流程实例ID
+ * @param {number} userId - 操作人ID（管理员）
+ * @returns {Promise<string>} 回退结果描述
+ */
+export function rollbackFlow(instanceId, userId) {
+  return request({
+    url: '/flow/instance/rollback',
+    method: 'post',
+    params: { instanceId, userId }
+  });
+}
 /**
  * @param {string} moduleCode - 模块编码
  * @param {string} roleIds - 逗号分隔的角色ID

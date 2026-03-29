@@ -361,7 +361,9 @@ export default {
         notify: '通知',
         cancel: '撤销',
         terminate: '终止',
-        complete: '完成'
+        complete: '完成',
+        rollback: '回退',
+        skip: '跳过'
       }
       return typeMap[type] || type
     },
