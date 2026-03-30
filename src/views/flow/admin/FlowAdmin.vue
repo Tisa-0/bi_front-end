@@ -211,7 +211,9 @@ export default {
                 taskId: '',
                 action: '',
                 comment: '',
-                instanceId: null
+                instanceId: null,
+                rejectNodeKey: '',
+                rejectNodeName: ''
             },
             resetDialogVisible: false,
             resetLoading: false,
@@ -423,6 +425,8 @@ export default {
             this.approveForm.action = action
             this.approveForm.comment = ''
             this.approveForm.instanceId = row.instanceId
+            this.approveForm.rejectNodeKey = row.nodeKey
+            this.approveForm.rejectNodeName = row.nodeName
             this.hasExecuteModules = false
             this.currentFlowDetail = null
             this.checkExecuteModules(row)
@@ -460,7 +464,9 @@ export default {
                     taskId: this.approveForm.taskId,
                     action: this.approveForm.action,
                     comment: this.approveForm.comment,
-                    userId: userId
+                    userId: userId,
+                    rejectNodeKey: this.approveForm.rejectNodeKey || null,
+                    rejectNodeName: this.approveForm.rejectNodeName || null
                 })
                 this.dialogVisible = false
                 this.loadData()

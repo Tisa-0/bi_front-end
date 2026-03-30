@@ -238,7 +238,9 @@ export default {
                 taskId: '',
                 action: '',
                 comment: '',
-                instanceId: null
+                instanceId: null,
+                rejectNodeKey: '',
+                rejectNodeName: ''
             },
             // 【新增】重新审批相关
             resetDialogVisible: false,
@@ -466,12 +468,14 @@ export default {
             this.approveForm.action = action
             this.approveForm.comment = ''
             this.approveForm.instanceId = row.instanceId
+            this.approveForm.rejectNodeKey = row.nodeKey
+            this.approveForm.rejectNodeName = row.nodeName
             this.hasExecuteModules = false
             this.currentFlowDetail = null
-            
+
             // 【新增】检查该节点是否配置了业务执行模块
             this.checkExecuteModules(row)
-            
+
             this.dialogVisible = true
         },
 
@@ -508,7 +512,9 @@ export default {
                     taskId: this.approveForm.taskId,
                     action: this.approveForm.action,
                     comment: this.approveForm.comment,
-                    userId: userId
+                    userId: userId,
+                    rejectNodeKey: this.approveForm.rejectNodeKey || null,
+                    rejectNodeName: this.approveForm.rejectNodeName || null
                 })
 
                 this.dialogVisible = false
