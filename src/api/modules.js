@@ -685,3 +685,11 @@ export function checkModuleMultiTenant(moduleCode) {
     method: 'get'
   })
 }
+
+export function getAssetTypeTreeOptions(moduleCode) {
+  return request({
+    url: '/asset-type/treeOptions',
+    method: 'get',
+    params: { moduleCode }
+  })
+}

@@ -45,7 +45,7 @@
                             <el-button size="mini" type="text" icon="el-icon-office-building"
                                 @click="handleBindOrg(scope.row)">授权机构</el-button>
                             <el-button size="mini" type="text" icon="el-icon-s-tools"
-                                @click="handleManageAsset(scope.row)">资产管理</el-button>
+                                @click="handleManageAsset(scope.row)">资源管理</el-button>
                             <el-button size="mini" type="text" icon="el-icon-key"
                                 @click="handleBindRole(scope.row)">绑定角色</el-button>
                             <el-button size="mini" type="text" icon="el-icon-delete" class="delete-btn"
@@ -134,7 +134,7 @@
         </el-dialog>
 
         <!-- 资产管理弹窗 -->
-        <el-dialog title="资产管理" :visible.sync="assetDialogVisible" width="900px" top="5vh"
+        <el-dialog title="资源管理" :visible.sync="assetDialogVisible" width="900px" top="5vh"
             class="modern-dialog asset-dialog" :close-on-click-modal="false"
             @closed="handleAssetDialogClosed">
             <!-- 模块/资产类型/租户筛选栏 -->
@@ -149,9 +149,8 @@
                     </div>
                     <div class="filter-item" v-if="assetModuleCode">
                         <span class="filter-label">资产类型：</span>
-                        <el-select v-model="assetTypeId" placeholder="全部类型" style="width: 180px;"
-                            @change="handleAssetTypeChange" clearable>
-                            <el-option label="全部类型" :value="null"></el-option>
+                        <el-select v-model="assetTypeId" placeholder="请选择资产类型" style="width: 180px;"
+                            @change="handleAssetTypeChange">
                             <el-option v-for="item in assetTypeList" :key="item.id" :label="item.typeName" :value="item.id"></el-option>
                         </el-select>
                     </div>
@@ -281,7 +280,7 @@ import {
     bindUserOrgAuth,
     getBankOrgTree,
     getModuleListEnabled,
-    getAssetTypeTreeOptions
+    getAssetTypeList
 } from '@/api/modules'
 export default {
     name: 'UserManagement',
@@ -762,22 +761,8 @@ export default {
         // 加载资产类型列表
         async loadAssetTypes() {
             if (!this.assetModuleCode) return
-            const res = await getAssetTypeTreeOptions(this.assetModuleCode)
-            // 将树形结构扁平化为列表（取所有节点）
-            const flatten = (nodes) => {
-                const result = []
-                const traverse = (list) => {
-                    for (const node of list) {
-                        result.push({ id: node.id, typeName: node.typeName })
-                        if (node.children && node.children.length > 0) {
-                            traverse(node.children)
-                        }
-                    }
-                }
-                traverse(res.data || [])
-                return result
-            }
-            this.assetTypeList = flatten(res.data || [])
+            const res = await getAssetTypeList(this.assetModuleCode)
+            this.assetTypeList = res.data || []
         },
         // 加载租户列表（资产管理弹窗用）
         async loadAssetTenants() {

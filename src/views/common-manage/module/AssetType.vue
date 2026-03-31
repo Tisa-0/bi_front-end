@@ -5,7 +5,7 @@
         <div class="card-title-left">
           <span class="card-title">
             <i class="el-icon-s-grid"></i>
-            资产类型
+            资源类型
           </span>
           <el-select v-model="searchForm.moduleCode" placeholder="请选择模块" @change="handleModuleChange" clearable
             class="module-select">
@@ -32,7 +32,7 @@
               <div class="table-actions">
                 <el-button size="mini" type="text" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
                 <el-button size="mini" type="text" icon="el-icon-s-grid" class="allocate-btn"
-                  @click="handleAllocate(scope.row)">资产清单</el-button>
+                  @click="handleAllocate(scope.row)">资源清单</el-button>
                 <el-button size="mini" type="text" icon="el-icon-delete" class="delete-btn"
                   @click="handleDelete(scope.row)">删除</el-button>
               </div>
@@ -94,11 +94,11 @@
     </el-dialog>
 
     <!-- 资产清单弹窗 -->
-    <el-dialog title="资产清单" :visible.sync="allocateDialogVisible" width="900px" class="modern-dialog"
+    <el-dialog title="资源清单" :visible.sync="allocateDialogVisible" width="900px" class="modern-dialog"
       :close-on-click-modal="false">
       <!-- 右上角新增按钮 -->
       <div slot="title" class="allocate-dialog-title">
-        <span>资产清单</span>
+        <span>资源清单</span>
         <el-button type="primary" size="small" icon="el-icon-plus" @click="openAssetDialog"
           class="dialog-add-btn">
           新增资产

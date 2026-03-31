@@ -287,7 +287,7 @@
             <el-option v-for="t in assetTypeList" :key="t.id" :label="t.typeName" :value="t.id"></el-option>
           </el-select>
           <div style="color: #909399; font-size: 12px; margin-top: 4px;">
-            关联资产类型后可对资产进行流程审批
+            关联资源类型后可对资产进行流程审批
           </div>
         </el-form-item>
         <el-form-item label="允许主动发起">

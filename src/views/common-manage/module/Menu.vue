@@ -37,6 +37,12 @@
               @change="handleStatusChange(scope.row)"></el-switch>
           </template>
         </el-table-column>
+        <el-table-column prop="horizontalMenu" label="横向菜单" width="120">
+          <template slot-scope="scope">
+            <el-tag v-if="scope.row.horizontalMenu === 1" type="success" size="small">是</el-tag>
+            <el-tag v-else type="info" size="small">否</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="280" fixed="right">
           <template slot-scope="scope">
             <div class="table-actions">
@@ -83,6 +89,10 @@
               <span class="radio-label">禁用</span>
             </el-radio>
           </el-radio-group>
+        </el-form-item>
+        <el-form-item label="横向菜单" prop="horizontalMenu">
+          <el-switch v-model="form.horizontalMenu" :active-value="1" :inactive-value="0" active-color="#3672E0"></el-switch>
+          <span class="form-tip">开启后，该菜单将在顶部导航栏中显示</span>
         </el-form-item>
       </el-form>
       <span slot="footer" class="dialog-footer">
@@ -139,6 +149,7 @@ export default {
         component: '',
         sort: 0,
         status: 1,
+        horizontalMenu: 0,
         moduleCode: '',
         tenantId: ''
       },
@@ -308,6 +319,7 @@ export default {
         component: '',
         sort: 0,
         status: 1,
+        horizontalMenu: 0,
         moduleCode: moduleCode,
         tenantId: moduleCode === 'bi_wx_product' ? this.currentTenantId : ''
       }
@@ -336,6 +348,7 @@ export default {
         component: '',
         sort: 0,
         status: 1,
+        horizontalMenu: 0,
         moduleCode: this.currentModule,
         tenantId: this.currentModule === 'bi_wx_product' ? this.currentTenantId : ''
       }
@@ -549,6 +562,12 @@ export default {
 
 .radio-label {
   color: #475569;
+}
+
+.form-tip {
+  margin-left: 12px;
+  font-size: 12px;
+  color: #94A3B8;
 }
 
 ::v-deep .modern-form .el-input-number {

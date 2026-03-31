@@ -19,7 +19,7 @@
                         text-color="#334155" active-text-color="#3672E0" router>
 
                         <!-- 动态渲染菜单树 - 支持多层级递归 -->
-                        <template v-for="menu in menuTreeData">
+                        <template v-for="menu in sidebarMenus">
                             <!-- 有子菜单的一级菜单 -->
                             <el-submenu v-if="menu.children && menu.children.length > 0" :key="'submenu-' + menu.id"
                                 :index="String(menu.id)">
@@ -134,7 +134,7 @@
                         text-color="#334155" active-text-color="#3672E0" router>
 
                         <!-- 动态渲染菜单树 - 支持多层级递归 -->
-                        <template v-for="menu in menuTreeData">
+                        <template v-for="menu in sidebarMenus">
                             <!-- 有子菜单的（一级菜单） -->
                             <el-submenu v-if="menu.children && menu.children.length > 0" :key="'submenu-' + menu.id"
                                 :index="String(menu.id)">
@@ -207,7 +207,7 @@
                             <!-- 租户切换器：仅租户设计模块显示 -->
                             <el-select v-if="isTenantDesignMode" v-model="currentTenantId" placeholder="请选择租户"
                                 class="module-select" :loading="tenantLoading" filterable @change="handleTenantChange"
-                                key="tenant-select">
+                                :key="tenantList.length">
                                 <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
                                     :value="tenant.id"></el-option>
                             </el-select>
@@ -219,6 +219,14 @@
                                 <span>暂无可用租户</span>
                             </span>
                         </transition>
+
+                        <!-- 横向菜单：租户下拉框紧贴右边 -->
+                        <template v-if="horizontalMenus.length > 0">
+                            <div v-for="hMenu in horizontalMenus" :key="hMenu.id" class="horizontal-nav-item"
+                                @click="navigateToMenu(hMenu)">
+                                <span>{{ hMenu.menuName }}</span>
+                            </div>
+                        </template>
                     </div>
 
                     <div class="header-right">
@@ -283,11 +291,14 @@ export default {
         userInfo() {
             return this.$store.getters.userInfo
         },
+        menuTreeData() {
+            const data = this.$store.getters.menuList || []
+            const debugItems = data.map(m => ({ id: m.id, menuName: m.menuName, horizontalMenu: m.horizontalMenu, status: m.status }))
+            console.log('[DEBUG menuTreeData]', { count: data.length, items: debugItems })
+            return data
+        },
         activeMenu() {
             return this.$route.path
-        },
-        menuTreeData() {
-            return this.$store.getters.menuList || []
         },
         hasSystemMenu() {
             return this.$store.getters.userInfo.roles &&
@@ -299,6 +310,18 @@ export default {
         // 判断当前是否在租户设计模块
         isTenantDesignMode() {
             return this.$route.path.startsWith('/tenant-design')
+        },
+        // 仅在工作台模式下，筛选出横向菜单（递归查找所有层级）
+        horizontalMenus() {
+            const result = this.collectHorizontalMenus(this.menuTreeData)
+            console.log('[DEBUG horizontalMenus]', { count: result.length, items: JSON.stringify(result) })
+            return result
+        },
+        // 侧边栏菜单：过滤掉横向菜单，只显示普通菜单（递归过滤子菜单）
+        sidebarMenus() {
+            const result = this.filterSidebarMenus(this.menuTreeData)
+            console.log('[DEBUG sidebarMenus]', { count: result.length })
+            return result
         },
         // 当前选中的租户ID
         currentTenantId: {
@@ -320,6 +343,15 @@ export default {
                     this.loadTenantList()
                 }
             }
+        },
+        // 监听租户ID变化，重新加载菜单（支持切换租户后刷新）
+        currentTenantId: {
+            handler(newVal, oldVal) {
+                if (newVal && newVal !== oldVal && this.currentModule) {
+                    this.loadMenus()
+                }
+            },
+            immediate: true
         }
     },
     mounted() {
@@ -353,6 +385,32 @@ export default {
         this.$bus.$off('module-changed')
     },
     methods: {
+        // 递归收集所有 horizontalMenu=1 且 status=1 的菜单项（支持多层级）
+        collectHorizontalMenus(menus) {
+            if (!menus || menus.length === 0) return []
+            const result = []
+            for (const menu of menus) {
+                if (menu.horizontalMenu === 1 && menu.status === 1) {
+                    result.push(menu)
+                }
+                if (menu.children && menu.children.length > 0) {
+                    result.push(...this.collectHorizontalMenus(menu.children))
+                }
+            }
+            return result
+        },
+        // 递归过滤侧边栏菜单：移除 horizontalMenu=1 的菜单，同时递归清理子菜单
+        filterSidebarMenus(menus) {
+            if (!menus || menus.length === 0) return []
+            return menus
+                .filter(m => m.horizontalMenu !== 1)
+                .map(m => {
+                    if (m.children && m.children.length > 0) {
+                        return { ...m, children: this.filterSidebarMenus(m.children) }
+                    }
+                    return m
+                })
+        },
         // 初始化模块并加载菜单
         async initModuleAndLoadMenus() {
             // 从store获取当前模块
@@ -463,7 +521,7 @@ export default {
             // 提示反馈
             if (currentTenant) {
                 this.$message({
-                    message: `已切换至【${currentTenant.name}】租户`,
+                    message: `已切换至【${currentTenant.tenantName}】租户`,
                     type: 'success',
                     duration: 2000
                 })
@@ -504,6 +562,12 @@ export default {
             // 切换到产品智能定制模块 bi_wx_product
             this.$store.commit('SET_CURRENT_MODULE', 'bi_wx_product')
             this.$router.push({ path: '/tenant-design/home' })
+        },
+        // 横向菜单点击跳转
+        navigateToMenu(menu) {
+            if (menu.path) {
+                this.$router.push(menu.path)
+            }
         },
         // 返回工作台
         goToDashboard() {
@@ -852,6 +916,27 @@ export default {
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+/* 横向菜单导航项（无图标，简洁样式） */
+.horizontal-nav-item {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 12px;
+    color: #1D2129;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.horizontal-nav-item span {
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 0.2s ease;
+}
+
+.horizontal-nav-item:hover span {
+    color: #165DFF;
 }
 
 /* 租户设计模块快捷入口：静态导航项样式（无下拉、无按钮感） */
