@@ -23,7 +23,7 @@
         <!-- 多租户模块显示租户选择器 -->
         <el-select v-model="filterTenantCode" placeholder="选择租户" clearable style="width: 150px; margin-right: 10px;"
           v-if="isMultiTenantModule" @change="handleTenantChange">
-          <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
+          <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
         </el-select>
         <el-button type="primary" icon="el-icon-plus" @click="openStartFlowDialog">发起流程</el-button>
       </div>
@@ -90,12 +90,12 @@
 
         <!-- 流程所属租户（多租户模块） -->
         <el-form-item label="发起租户" required v-if="selectedFlowIsMultiTenant">
-          <el-select v-model="startFlowForm.tenantId" placeholder="请选择所属租户" style="width: 100%;">
-            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
-              :value="tenant.id"></el-option>
+          <el-select v-model="startFlowForm.tenantCode" placeholder="请选择所属租户" style="width: 100%;">
+            <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
+              :value="tenant.tenantCode"></el-option>
           </el-select>
         </el-form-item>
-        <el-alert v-if="selectedFlowIsMultiTenant && !startFlowForm.tenantId" title="请先选择所属租户"
+        <el-alert v-if="selectedFlowIsMultiTenant && !startFlowForm.tenantCode" title="请先选择所属租户"
           type="warning" :closable="false" show-icon style="margin-top: 5px;">
         </el-alert>
 
@@ -182,10 +182,10 @@
           <el-form :model="nodeConfigForm" label-width="120px">
             <el-form-item label="选择可审批租户" :required="true"
               v-if="currentConfigNode.moduleCode === 'bi_wx_product'">
-              <el-select v-model="nodeConfigForm.nodeTenantId" placeholder="请选择可审批租户"
+              <el-select v-model="nodeConfigForm.nodeTenantCode" placeholder="请选择可审批租户"
                 style="width: 100%;" @change="onRoleDynamicTenantChange">
-                <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
-                  :value="tenant.id"></el-option>
+                <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
+                  :value="tenant.tenantCode"></el-option>
               </el-select>
             </el-form-item>
 
@@ -212,7 +212,7 @@
                 </el-option>
               </el-select>
               <div v-if="roleDynamicUserList.length === 0" style="color: #e6a23c; font-size: 12px; margin-top: 4px;">
-                <span v-if="currentConfigNode.moduleCode === 'bi_wx_product' && !nodeConfigForm.nodeTenantId">请先选择可审批租户</span>
+                <span v-if="currentConfigNode.moduleCode === 'bi_wx_product' && !nodeConfigForm.nodeTenantCode">请先选择可审批租户</span>
                 <span v-else-if="currentConfigNode.orgRelated && !nodeConfigForm.nodeOrgId">请先选择发起机构</span>
                 <span v-else>该角色在当前条件下暂无可用用户</span>
               </div>
@@ -224,10 +224,10 @@
         <template v-if="currentConfigNode.handlerType === 'role' && currentConfigNode.moduleCode === 'bi_wx_product'">
           <el-form :model="nodeConfigForm" label-width="120px">
             <el-form-item label="选择可审批租户" required>
-              <el-select v-model="nodeConfigForm.nodeTenantId" placeholder="请选择可审批租户"
+              <el-select v-model="nodeConfigForm.nodeTenantCode" placeholder="请选择可审批租户"
                 style="width: 100%;">
-                <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
-                  :value="tenant.id"></el-option>
+                <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
+                  :value="tenant.tenantCode"></el-option>
               </el-select>
             </el-form-item>
           </el-form>
@@ -400,7 +400,6 @@ export default {
       flowNodeLoading: false,
       // 租户筛选
       tenantList: [],
-      filterTenantId: null,
       filterTenantCode: '',
       // 发起流程相关
       startFlowDialogVisible: false,
@@ -408,7 +407,7 @@ export default {
       startFlowForm: {
         flowId: null,
         instanceName: '',
-        tenantId: null,
+        tenantCode: null,
         needTenant: false,
         needAttachment: false,
         attachmentUrl: '',
@@ -426,7 +425,7 @@ export default {
       currentUserList: [], // 当前系统用户列表（用于选择动态处理人）
       // 各审批节点发起流程时的配置
       approvalNodes: [], // 当前流程的审批节点列表
-      nodeConfigs: {}, // 各审批节点的配置，key 为 nodeId，value 为 { nodeHandlerId, nodeHandlerName, nodeTenantId }
+      nodeConfigs: {}, // 各审批节点的配置，key 为 nodeId，value 为 { nodeHandlerId, nodeHandlerName, nodeTenantCode }
       // 当前选中流程的模块编码（用于判断是否多租户模块）
       selectedFlowModuleCode: '',
       // 角色列表缓存（按模块code缓存）
@@ -439,7 +438,7 @@ export default {
       nodeConfigForm: {
         nodeHandlerId: null,
         nodeHandlerName: '',
-        nodeTenantId: null,
+        nodeTenantCode: null,
         nodeOrgId: null // 机构相关审批的发起机构ID
       },
       orgPopoverVisible: false,
@@ -466,7 +465,7 @@ export default {
         console.warn('[canSubmit] 未填写流程名称')
         return false
       }
-      if (this.selectedFlowIsMultiTenant && !this.startFlowForm.tenantId) {
+      if (this.selectedFlowIsMultiTenant && !this.startFlowForm.tenantCode) {
         console.warn('[canSubmit] 未选择所属租户')
         return false
       }
@@ -477,7 +476,7 @@ export default {
       // 验证各审批节点是否都已配置
       for (const node of this.approvalNodes) {
         const config = this.nodeConfigs[node.id] || {}
-        console.warn(`[canSubmit] 节点: ${node.name}, handlerType: ${node.handlerType}, nodeHandlerId: ${config.nodeHandlerId}, nodeTenantId:`, config.nodeTenantId)
+        console.warn(`[canSubmit] 节点: ${node.name}, handlerType: ${node.handlerType}, nodeHandlerId: ${config.nodeHandlerId}, nodeTenantCode:`, config.nodeTenantCode)
         // 动态用户节点：必须选择审批人
         if (node.handlerType === 'dynamic') {
           if (!config.nodeHandlerId) {
@@ -491,7 +490,7 @@ export default {
             console.warn(`[canSubmit] 角色+动态用户节点「${node.name}」未选发起机构`)
             return false
           }
-          if (node.moduleCode === 'bi_wx_product' && !config.nodeTenantId) {
+          if (node.moduleCode === 'bi_wx_product' && !config.nodeTenantCode) {
             console.warn(`[canSubmit] 角色+动态用户节点「${node.name}」未选租户`)
             return false
           }
@@ -502,7 +501,7 @@ export default {
         }
         // 多租户审批节点：必须选择租户
         if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
-          if (!config.nodeTenantId) {
+          if (!config.nodeTenantCode) {
             console.warn(`[canSubmit] 多租户节点「${node.name}」未选租户`)
             return false
           }
@@ -533,17 +532,17 @@ export default {
     canSubmitDebug() {
       if (!this.startFlowForm.flowId) return '未选择流程'
       if (!this.startFlowForm.instanceName) return '未填写流程名称'
-      if (this.selectedFlowIsMultiTenant && !this.startFlowForm.tenantId) return '未选择所属租户'
+      if (this.selectedFlowIsMultiTenant && !this.startFlowForm.tenantCode) return '未选择所属租户'
       if (this.startFlowForm.needAttachment && !this.startFlowForm.attachmentUrl) return '未上传凭证'
       for (const node of this.approvalNodes) {
         const config = this.nodeConfigs[node.id] || {}
         if (node.handlerType === 'dynamic' && !config.nodeHandlerId) return `节点「${node.name}」未选择审批人`
         if (node.handlerType === 'role_dynamic_user') {
           if (node.orgRelated && !config.nodeOrgId) return `节点「${node.name}」未选择发起机构`
-          if (node.moduleCode === 'bi_wx_product' && !config.nodeTenantId) return `节点「${node.name}」未选择可审批租户`
+          if (node.moduleCode === 'bi_wx_product' && !config.nodeTenantCode) return `节点「${node.name}」未选择可审批租户`
           if (!config.nodeHandlerId) return `节点「${node.name}」未选择审批人`
         }
-        if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product' && !config.nodeTenantId) return `节点「${node.name}」未选择可审批租户`
+        if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product' && !config.nodeTenantCode) return `节点「${node.name}」未选择可审批租户`
         if (node.handlerType === 'role' && node.orgRelated && !config.nodeOrgId) return `节点「${node.name}」未选择发起机构`
       }
       return null // 全部通过
@@ -552,7 +551,7 @@ export default {
     nodeConfigDebug() {
       return this.approvalNodes.map(node => {
         const config = this.nodeConfigs[node.id] || {}
-        return `${node.name}(${node.handlerType}): nodeHandlerId=${config.nodeHandlerId}, nodeTenantId=${config.nodeTenantId}, nodeOrgId=${config.nodeOrgId}, orgRelated=${node.orgRelated}`
+        return `${node.name}(${node.handlerType}): nodeHandlerId=${config.nodeHandlerId}, nodeTenantCode=${config.nodeTenantCode}, nodeOrgId=${config.nodeOrgId}, orgRelated=${node.orgRelated}`
       })
     }
   },
@@ -578,7 +577,7 @@ export default {
       // 重置流程、节点、租户和资产类型筛选
       this.filterFlowCode = ''
       this.filterFlowId = null
-      this.filterTenantId = null
+      this.filterTenantCode = null
       this.filterTenantCode = ''
       this.filterAssetTypeId = null
       this.filterTypeCode = ''
@@ -729,7 +728,7 @@ export default {
       this.startFlowForm = {
         flowId: null,
         instanceName: '',
-        tenantId: null,
+        tenantCode: null,
         needTenant: false,
         needAttachment: false,
         attachmentUrl: '',
@@ -817,7 +816,7 @@ export default {
       const selectedFlow = this.startableFlows.find(f => f.id === flowId)
       this.startFlowForm.needTenant = selectedFlow ? selectedFlow.needTenant : false
       if (!this.startFlowForm.needTenant) {
-        this.startFlowForm.tenantId = null
+        this.startFlowForm.tenantCode = null
       }
       // 设置是否需要上传凭证
       this.startFlowForm.needAttachment = selectedFlow ? (selectedFlow.needAttachment === 1) : false
@@ -830,7 +829,7 @@ export default {
       this.nodeConfigs = {}
       this.approvalNodes = []
       // 重置租户选择
-      this.startFlowForm.tenantId = null
+      this.startFlowForm.tenantCode = null
       this.selectedFlowModuleCode = ''
 
       // 获取流程定义详情（仅请求一次，同时获取 moduleCode 和 flowJson）
@@ -942,7 +941,7 @@ export default {
                 this.nodeConfigs[node.id] = {
                   nodeHandlerId: null,
                   nodeHandlerName: '',
-                  nodeTenantId: null
+                  nodeTenantCode: null
                 }
               }
             }
@@ -997,7 +996,7 @@ export default {
       this.startFlowForm = {
         flowId: null,
         instanceName: '',
-        tenantId: null,
+        tenantCode: null,
         needTenant: false,
         needAttachment: false,
         attachmentUrl: '',
@@ -1058,13 +1057,13 @@ export default {
         }
         // role_dynamic_user + 多租户模块：同时检查租户和审批人
         if (node.handlerType === 'role_dynamic_user' && node.moduleCode === 'bi_wx_product') {
-          return config.nodeTenantId && config.nodeHandlerId ? 'configured' : 'pending'
+          return config.nodeTenantCode && config.nodeHandlerId ? 'configured' : 'pending'
         }
         return config.nodeHandlerId ? 'configured' : 'pending'
       }
-      // 多租户审批节点：必须有 tenantId
+      // 多租户审批节点：必须有 tenantCode
       if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
-        return config.nodeTenantId ? 'configured' : 'pending'
+        return config.nodeTenantCode ? 'configured' : 'pending'
       }
       // 机构相关审批节点：必须有 nodeOrgId
       if (node.handlerType === 'role' && node.orgRelated) {
@@ -1084,7 +1083,7 @@ export default {
       this.nodeConfigForm = {
         nodeHandlerId: existingConfig.nodeHandlerId || null,
         nodeHandlerName: existingConfig.nodeHandlerName || '',
-        nodeTenantId: existingConfig.nodeTenantId || null,
+        nodeTenantCode: existingConfig.nodeTenantCode || null,
         nodeOrgId: existingConfig.nodeOrgId || null
       }
       // 回显已选机构名称
@@ -1092,8 +1091,8 @@ export default {
       // role_dynamic_user 节点：加载候选用户列表
       if (node.handlerType === 'role_dynamic_user') {
         // 多租户模块默认填入主流程已选租户
-        if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantId) {
-          this.nodeConfigForm.nodeTenantId = this.startFlowForm.tenantId || null
+        if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantCode) {
+          this.nodeConfigForm.nodeTenantCode = this.startFlowForm.tenantCode || null
         }
         this.loadRoleDynamicUserList()
       } else {
@@ -1110,14 +1109,14 @@ export default {
         return
       }
       // 多租户模块必须先选租户
-      if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantId) {
+      if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantCode) {
         this.roleDynamicUserList = []
         return
       }
       const roleIds = Array.isArray(node.handlerIds) ? node.handlerIds.join(',') : node.handlerIds
-      const tenantId = node.moduleCode === 'bi_wx_product' ? this.nodeConfigForm.nodeTenantId : null
+      const tenantCode = node.moduleCode === 'bi_wx_product' ? this.nodeConfigForm.nodeTenantCode : null
       try {
-        const res = await getRoleDynamicUsers(node.moduleCode, roleIds, tenantId, this.nodeConfigForm.nodeOrgId)
+        const res = await getRoleDynamicUsers(node.moduleCode, roleIds, tenantCode, this.nodeConfigForm.nodeOrgId)
         this.roleDynamicUserList = res.data || []
       } catch (e) {
         console.error('加载角色+动态用户候选列表失败', e)
@@ -1178,14 +1177,14 @@ export default {
         newConfigs[node.id] = {
           nodeHandlerId: Number(this.nodeConfigForm.nodeHandlerId),
           nodeHandlerName: selectedUser ? selectedUser.username : '',
-          nodeTenantId: null
+          nodeTenantCode: null
         }
       }
 
       // 校验角色+动态用户节点
       if (node.handlerType === 'role_dynamic_user') {
         // 多租户模块必须选租户
-        if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantId) {
+        if (node.moduleCode === 'bi_wx_product' && !this.nodeConfigForm.nodeTenantCode) {
           this.$message.warning('请选择可审批租户')
           return
         }
@@ -1197,21 +1196,21 @@ export default {
         newConfigs[node.id] = {
           nodeHandlerId: Number(this.nodeConfigForm.nodeHandlerId),
           nodeHandlerName: selectedUser ? selectedUser.username : '',
-          nodeTenantId: this.nodeConfigForm.nodeTenantId,
+          nodeTenantCode: this.nodeConfigForm.nodeTenantCode,
           nodeOrgId: this.nodeConfigForm.nodeOrgId
         }
       }
 
       // 校验多租户审批节点
       if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
-        if (!this.nodeConfigForm.nodeTenantId) {
+        if (!this.nodeConfigForm.nodeTenantCode) {
           this.$message.warning('请选择可审批租户')
           return
         }
         newConfigs[node.id] = {
           nodeHandlerId: null,
           nodeHandlerName: '',
-          nodeTenantId: this.nodeConfigForm.nodeTenantId,
+          nodeTenantCode: this.nodeConfigForm.nodeTenantCode,
           nodeOrgId: this.nodeConfigForm.nodeOrgId
         }
       }
@@ -1225,7 +1224,7 @@ export default {
         newConfigs[node.id] = {
           nodeHandlerId: null,
           nodeHandlerName: '',
-          nodeTenantId: null,
+          nodeTenantCode: null,
           nodeOrgId: this.nodeConfigForm.nodeOrgId
         }
       }
@@ -1235,7 +1234,7 @@ export default {
         newConfigs[node.id] = {
           nodeHandlerId: null,
           nodeHandlerName: '',
-          nodeTenantId: null,
+          nodeTenantCode: null,
           nodeOrgId: null
         }
       }
@@ -1245,7 +1244,7 @@ export default {
         newConfigs[node.id] = {
           nodeHandlerId: null,
           nodeHandlerName: '',
-          nodeTenantId: null,
+          nodeTenantCode: null,
           nodeOrgId: null
         }
       }
@@ -1356,18 +1355,18 @@ export default {
             moduleCode: node.moduleCode || '',
             handlerId: config.nodeHandlerId ? parseInt(config.nodeHandlerId) : null,
             handlerName: config.nodeHandlerName || '',
-            tenantId: config.nodeTenantId || null,
+            tenantCode: config.nodeTenantCode || null,
             sourceOrgId: config.nodeOrgId || null
           })
         }
 
         // 流程所属租户（仅多租户模块需要）
-        const instanceTenantId = this.selectedFlowIsMultiTenant ? this.startFlowForm.tenantId : null
+        const instanceTenantCode = this.selectedFlowIsMultiTenant ? this.startFlowForm.tenantCode : null
 
         await startFlow({
           flowId: this.startFlowForm.flowId,
           instanceName: this.startFlowForm.instanceName,
-          tenantId: instanceTenantId,
+          tenantCode: instanceTenantCode,
           attachmentUrl: attachmentUrl,
           attachmentName: attachmentName,
           params: paramValues,

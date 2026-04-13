@@ -13,8 +13,8 @@
         </el-form-item>
         <!-- 多租户模块专属：租户选择器 -->
         <el-form-item label="选择租户" v-if="isMultiTenantModule">
-          <el-select v-model="selectedTenantId" placeholder="请选择租户" clearable @change="handleTenantChange" :loading="tenantLoading">
-            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
+          <el-select v-model="selectedTenantCode" placeholder="请选择租户" clearable @change="handleTenantChange" :loading="tenantLoading">
+            <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -345,8 +345,8 @@ export default {
       // 租户相关（多租户模块）
       tenantLoading: false,
       tenantList: [],
-      selectedTenantId: null,
-      currentTenantId: null,
+      selectedTenantCode: null,
+      currentTenantCode: null,
       // API相关
       apiDialogVisible: false,
       apiLoading: false,
@@ -358,7 +358,7 @@ export default {
       optionalUserList: [],
       // 用于成员维护的局部模块和租户（避免触发 watch）
       _currentModuleForUser: null,
-      _currentTenantIdForUser: null,
+      _currentTenantCodeForUser: null,
       selectedUserList: [],
       selectedOptionalUsers: [],
       selectedSelectedUsers: [],
@@ -424,7 +424,7 @@ export default {
           this.loadTenants()
         } else {
           this.tenantList = []
-          this.selectedTenantId = null
+          this.selectedTenantCode = null
         }
       }
     }
@@ -449,8 +449,8 @@ export default {
         moduleCode: this.searchForm.moduleCode || this.currentModule
       }
       // 多租户模块需要添加租户ID
-      if (this.isMultiTenantModule && this.selectedTenantId) {
-        params.tenantId = this.selectedTenantId
+      if (this.isMultiTenantModule && this.selectedTenantCode) {
+        params.tenantCode = this.selectedTenantCode
       }
       getRoleList(params).then(res => {
         this.tableData = res.data.records || []
@@ -470,19 +470,19 @@ export default {
           this.tenantList = res.data || []
           if (this.tenantList.length > 0) {
             // 保持之前选择的租户，如果不存在则选择第一个
-            const exists = this.tenantList.find(t => t.id === this.selectedTenantId)
+            const exists = this.tenantList.find(t => t.tenantCode === this.selectedTenantCode)
             if (!exists) {
-              this.selectedTenantId = this.tenantList[0].id
+              this.selectedTenantCode = this.tenantList[0].tenantCode
             }
           } else {
-            this.selectedTenantId = null
+            this.selectedTenantCode = null
           }
         }).finally(() => {
           this.tenantLoading = false
         })
       } else {
         this.tenantList = []
-        this.selectedTenantId = null
+        this.selectedTenantCode = null
       }
     },
     handleTenantChange() {
@@ -495,12 +495,12 @@ export default {
     },
     handleReset() {
       this.searchForm = { roleName: '', moduleCode: this.currentModule }
-      this.selectedTenantId = null
+      this.selectedTenantCode = null
       this.pageNum = 1
       this.loadData()
     },
     handleModuleChange() {
-      this.selectedTenantId = null
+      this.selectedTenantCode = null
       this.tenantList = []
       this.pageNum = 1
       this.loadTenants()
@@ -522,7 +522,7 @@ export default {
       const formData = { id: null, roleName: '', roleCode: '', description: '', moduleCode: moduleCode, orgRelated: false }
       // 多租户模块需要设置租户ID
       if (this.isMultiTenantModule) {
-        formData.tenantId = this.selectedTenantId
+        formData.tenantCode = this.selectedTenantCode
       }
       this.form = formData
       this.dialogVisible = true
@@ -541,7 +541,7 @@ export default {
           this.form.moduleCode = this.searchForm.moduleCode || this.currentModule
           // 多租户模块需要设置租户ID
           if (this.isMultiTenantModule) {
-            this.form.tenantId = this.selectedTenantId
+            this.form.tenantCode = this.selectedTenantCode
           }
           const fn = this.dialogType === 'add' ? addRole : updateRole
           fn(this.form).then(() => {
@@ -572,11 +572,11 @@ export default {
       // 使用搜索表单中的模块编码，确保显示对应模块的菜单
       const moduleCode = this.searchForm.moduleCode || this.currentModule
       // 多租户模块使用当前选择的租户ID
-      const tenantId = this.isMultiTenantModule ? this.selectedTenantId : null
+      const tenantCode = this.isMultiTenantModule ? this.selectedTenantCode : null
       getMenuList({ moduleCode: moduleCode }).then(res => {
         this.menuTreeData = this.buildTree(res.data || [])
       })
-      getRoleMenus(row.id, moduleCode, tenantId).then(res => {
+      getRoleMenus(row.id, moduleCode, tenantCode).then(res => {
         this.selectedMenuIds = res.data || []
       })
       this.menuDialogVisible = true
@@ -587,8 +587,8 @@ export default {
       // 使用搜索表单中的模块编码，确保绑定对应模块的菜单
       const moduleCode = this.searchForm.moduleCode || this.currentModule
       // 多租户模块使用当前选择的租户ID
-      const tenantId = this.isMultiTenantModule ? this.selectedTenantId : null
-      bindRoleMenus(this.currentRoleId, { menuIds, moduleCode: moduleCode }, tenantId).then(() => {
+      const tenantCode = this.isMultiTenantModule ? this.selectedTenantCode : null
+      bindRoleMenus(this.currentRoleId, { menuIds, moduleCode: moduleCode }, tenantCode).then(() => {
         this.$message.success('绑定成功')
         this.menuDialogVisible = false
       }).finally(() => {
@@ -623,9 +623,9 @@ export default {
       // 使用局部变量存储模块编码，避免触发 watch
       const moduleCode = this.searchForm.moduleCode || this.$store.getters.currentModule
       // 多租户模块使用当前选择的租户ID
-      const tenantId = this.isMultiTenantModule ? this.selectedTenantId : null
+      const tenantCode = this.isMultiTenantModule ? this.selectedTenantCode : null
       // 直接调用 API，使用局部变量
-      getRoleUserList(row.id, moduleCode, tenantId).then(res => {
+      getRoleUserList(row.id, moduleCode, tenantCode).then(res => {
         this.selectedUserList = res.data || []
       })
       getOptionalUsers(row.id, {
@@ -633,31 +633,31 @@ export default {
         status: this.optionalSearchForm.status,
         pageNum: this.optionalPagination.pageNum,
         pageSize: this.optionalPagination.pageSize
-      }, tenantId).then(res => {
+      }, tenantCode).then(res => {
         this.optionalUserList = res.data || []
         this.optionalPagination.total = res.data?.length || 0
       })
       // 保存当前选择的模块和租户，用于后续操作
       this._currentModuleForUser = moduleCode
-      this._currentTenantIdForUser = tenantId
+      this._currentTenantCodeForUser = tenantCode
       this.userDialogVisible = true
     },
     loadRoleUsers() {
       const moduleCode = this._currentModuleForUser || this.currentModule
-      const tenantId = this._currentTenantIdForUser
-      getRoleUserList(this.currentRoleId, moduleCode, tenantId).then(res => {
+      const tenantCode = this._currentTenantCodeForUser
+      getRoleUserList(this.currentRoleId, moduleCode, tenantCode).then(res => {
         this.selectedUserList = res.data || []
       })
     },
     loadOptionalUsers() {
       const moduleCode = this._currentModuleForUser || this.currentModule
-      const tenantId = this._currentTenantIdForUser
+      const tenantCode = this._currentTenantCodeForUser
       getOptionalUsers(this.currentRoleId, {
         keyword: this.optionalSearchForm.keyword,
         status: this.optionalSearchForm.status,
         pageNum: this.optionalPagination.pageNum,
         pageSize: this.optionalPagination.pageSize
-      }, tenantId).then(res => {
+      }, tenantCode).then(res => {
         this.optionalUserList = res.data || []
         this.optionalPagination.total = res.data?.length || 0
       })
@@ -680,12 +680,12 @@ export default {
       if (this.selectedOptionalUsers.length === 0) return
       const userIds = this.selectedOptionalUsers.map(u => u.id)
       const moduleCode = this._currentModuleForUser || this.currentModule
-      const tenantId = this._currentTenantIdForUser
+      const tenantCode = this._currentTenantCodeForUser
       bindRoleUsersBatch({
         roleId: this.currentRoleId,
         userIds: userIds,
         moduleCode: moduleCode
-      }, tenantId).then(res => {
+      }, tenantCode).then(res => {
         this.$message.success(res.data.message)
         this.selectedOptionalUsers = []
         this.loadRoleUsers()
@@ -694,7 +694,7 @@ export default {
     },
     handleUnbindSingleUser(row) {
       const moduleCode = this._currentModuleForUser || this.currentModule
-      const tenantId = this._currentTenantIdForUser
+      const tenantCode = this._currentTenantCodeForUser
       this.$confirm('确定移除该成员吗？', '提示', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
@@ -705,7 +705,7 @@ export default {
           roleId: this.currentRoleId,
           userIds: [row.id],
           moduleCode: moduleCode
-        }, tenantId).then(res => {
+        }, tenantCode).then(res => {
           this.$message.success(res.data.message)
           this.loadRoleUsers()
           this.loadOptionalUsers()
@@ -715,7 +715,7 @@ export default {
     handleBatchUnbindUsers() {
       if (this.selectedSelectedUsers.length === 0) return
       const moduleCode = this._currentModuleForUser || this.currentModule
-      const tenantId = this._currentTenantIdForUser
+      const tenantCode = this._currentTenantCodeForUser
       this.$confirm(`确定移除选中的 ${this.selectedSelectedUsers.length} 个成员吗？`, '提示', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
@@ -727,7 +727,7 @@ export default {
           roleId: this.currentRoleId,
           userIds: userIds,
           moduleCode: moduleCode
-        }, tenantId).then(res => {
+        }, tenantCode).then(res => {
           this.$message.success(res.data.message)
           this.selectedSelectedUsers = []
           this.loadRoleUsers()
@@ -737,14 +737,14 @@ export default {
     },
     handleClearAllUsers() {
       const moduleCode = this._currentModuleForUser || this.currentModule
-      const tenantId = this._currentTenantIdForUser
+      const tenantCode = this._currentTenantCodeForUser
       this.$confirm('清空后该角色将无任何成员，是否继续？', '警告', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
         type: 'warning',
         customClass: 'modern-confirm'
       }).then(() => {
-        clearRoleUsers(this.currentRoleId, moduleCode, tenantId).then(() => {
+        clearRoleUsers(this.currentRoleId, moduleCode, tenantCode).then(() => {
           this.$message.success('已清空所有成员')
           this.loadRoleUsers()
           this.loadOptionalUsers()
@@ -757,7 +757,7 @@ export default {
     handleUserDialogClose() {
       // 关闭成员维护对话框时，清除局部变量
       this._currentModuleForUser = null
-      this._currentTenantIdForUser = null
+      this._currentTenantCodeForUser = null
       this.selectedUserList = []
       this.optionalUserList = []
       this.selectedOptionalUsers = []

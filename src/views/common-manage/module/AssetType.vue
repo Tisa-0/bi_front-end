@@ -108,9 +108,9 @@
         <!-- 多租户模块：显示租户切换下拉框 -->
         <div v-if="isMultiTenant" class="allocate-tenant-bar">
           <span class="tenant-label">选择租户：</span>
-          <el-select v-model="allocateTenantId" placeholder="请选择租户" clearable style="width: 300px;"
+          <el-select v-model="allocateTenantCode" placeholder="请选择租户" clearable style="width: 300px;"
             @change="handleAllocateTenantChange" :loading="tenantLoading">
-            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id">
+            <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName" :value="tenant.tenantCode">
             </el-option>
           </el-select>
         </div>
@@ -259,7 +259,7 @@ export default {
       isMultiTenant: false,               // 当前模块是否多租户
       tenantLoading: false,
       tenantList: [],
-      allocateTenantId: null,             // 分配资产时选择的租户
+      allocateTenantCode: null,             // 分配资产时选择的租户
       allocatedAssets: [],                // 已分配资产列表
       allocatedLoading: false,
       allocatedTotal: 0,
@@ -298,7 +298,7 @@ export default {
       this.loadData()
     },
     // 多租户模块：租户切换时重新加载资产列表
-    allocateTenantId() {
+    allocateTenantCode() {
       if (this.allocateDialogVisible) {
         this.allocatePageNum = 1
         this.loadAllocatedAssets()
@@ -410,7 +410,7 @@ export default {
     async handleAllocate(row) {
       this.allocateCurrentRow = row
       this.allocateDialogVisible = true
-      this.allocateTenantId = null
+      this.allocateTenantCode = null
       this.allocatedAssets = []
       this.allocatedTotal = 0
       this.resetAllocateForm()
@@ -424,7 +424,7 @@ export default {
           this.loadTenantList()
         } else {
           this.tenantList = []
-          // 非多租户模块直接加载数据（watch allocateTenantId 不会触发，因为值为 null）
+          // 非多租户模块直接加载数据（watch allocateTenantCode 不会触发，因为值为 null）
           this.loadAllocatedAssets()
         }
       } catch (e) {
@@ -449,7 +449,7 @@ export default {
         this.tenantList = res.data || []
         // 多租户模块默认选中第一个租户
         if (this.tenantList.length > 0) {
-          this.allocateTenantId = this.tenantList[0].id
+          this.allocateTenantCode = this.tenantList[0].tenantCode
         }
       }).finally(() => {
         this.tenantLoading = false
@@ -470,8 +470,8 @@ export default {
         pageNum: this.allocatePageNum,
         pageSize: this.allocatePageSize
       }
-      if (this.isMultiTenant && this.allocateTenantId) {
-        params.tenantId = this.allocateTenantId
+      if (this.isMultiTenant && this.allocateTenantCode) {
+        params.tenantCode = this.allocateTenantCode
       }
       this.allocatedLoading = true
       getAllocatedAssets(params).then(res => {
@@ -518,8 +518,8 @@ export default {
         assetDesc: this.allocateForm.assetDesc,
         customParams: this.allocateForm.customParams || null
       }
-      if (this.isMultiTenant && this.allocateTenantId) {
-        data.tenantId = this.allocateTenantId
+      if (this.isMultiTenant && this.allocateTenantCode) {
+        data.tenantCode = this.allocateTenantCode
       }
       this.allocateSubmitLoading = true
       allocateAsset(data).then(() => {

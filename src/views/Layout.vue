@@ -205,11 +205,11 @@
 
                         <transition name="fade" mode="out-in">
                             <!-- 租户切换器：仅租户设计模块显示 -->
-                            <el-select v-if="isTenantDesignMode" v-model="currentTenantId" placeholder="请选择租户"
+                            <el-select v-if="isTenantDesignMode" v-model="currentTenantCode" placeholder="请选择租户"
                                 class="module-select" :loading="tenantLoading" filterable @change="handleTenantChange"
                                 :key="tenantList.length">
-                                <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
-                                    :value="tenant.id"></el-option>
+                                <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
+                                    :value="tenant.tenantCode"></el-option>
                             </el-select>
                         </transition>
                         <transition name="fade" mode="out-in">
@@ -324,12 +324,12 @@ export default {
             return result
         },
         // 当前选中的租户ID
-        currentTenantId: {
+        currentTenantCode: {
             get() {
-                return this.$store.getters.currentTenantId
+                return this.$store.getters.currentTenantCode
             },
             set(val) {
-                this.$store.commit('SET_CURRENT_TENANT', val)
+                this.$store.commit('SET_CURRENT_TENANT_CODE', val)
             }
         }
     },
@@ -345,7 +345,7 @@ export default {
             }
         },
         // 监听租户ID变化，重新加载菜单（支持切换租户后刷新）
-        currentTenantId: {
+        currentTenantCode: {
             handler(newVal, oldVal) {
                 if (newVal && newVal !== oldVal && this.currentModule) {
                     this.loadMenus()
@@ -455,9 +455,9 @@ export default {
                 const userId = userInfo.userId
                 const moduleCode = this.currentModule
                 // 模块 bi_wx_product 需要传递租户ID
-                const tenantId = moduleCode === 'bi_wx_product' ? this.currentTenantId : null
+                const tenantCode = moduleCode === 'bi_wx_product' ? this.currentTenantCode : null
 
-                console.log('loadMenus - params:', { userId, moduleCode, tenantId })
+                console.log('loadMenus - params:', { userId, moduleCode, tenantCode })
 
                 if (!moduleCode) {
                     console.warn('loadMenus - currentModule is empty, skip loading menus')
@@ -465,8 +465,8 @@ export default {
                 }
 
                 // 模块 bi_wx_product 且没有选择租户时，不加载菜单
-                if (moduleCode === 'bi_wx_product' && !tenantId) {
-                    console.warn('loadMenus - module bi_wx_product without tenantId, skip loading menus')
+                if (moduleCode === 'bi_wx_product' && !tenantCode) {
+                    console.warn('loadMenus - module bi_wx_product without tenantCode, skip loading menus')
                     this.$store.commit('SET_MENU_LIST', [])
                     return
                 }
@@ -475,7 +475,7 @@ export default {
                 const res = await getMenuTree({
                     moduleCode: moduleCode,
                     userId: userId,
-                    tenantId: tenantId
+                    tenantCode: tenantCode
                 })
                 console.log('loadMenus - API response:', res)
                 this.$store.commit('SET_MENU_LIST', res.data || [])
@@ -503,9 +503,9 @@ export default {
                 this.$store.commit('SET_TENANT_LIST', this.tenantList)
 
                 // 如果没有选中租户，默认选中第一个
-                if (!this.currentTenantId && this.tenantList.length > 0) {
-                    this.currentTenantId = this.tenantList[0].id
-                    this.handleTenantChange(this.currentTenantId)
+                if (!this.currentTenantCode && this.tenantList.length > 0) {
+                    this.currentTenantCode = this.tenantList[0].tenantCode
+                    this.handleTenantChange(this.currentTenantCode)
                 }
             } catch (error) {
                 console.error('加载租户列表失败:', error)
@@ -516,8 +516,8 @@ export default {
             }
         },
         // 租户切换
-        handleTenantChange(tenantId) {
-            const currentTenant = this.tenantList.find(item => item.id === tenantId)
+        handleTenantChange(tenantCode) {
+            const currentTenant = this.tenantList.find(item => item.tenantCode === tenantCode)
             // 提示反馈
             if (currentTenant) {
                 this.$message({
@@ -527,7 +527,7 @@ export default {
                 })
             }
             // 触发事件通知 tenant-design 模块刷新数据
-            this.$bus && this.$bus.$emit('tenant-change', tenantId)
+            this.$bus && this.$bus.$emit('tenant-change', tenantCode)
             // 租户切换后重新加载菜单
             this.loadMenus()
         },

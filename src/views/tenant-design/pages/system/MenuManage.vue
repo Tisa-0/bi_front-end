@@ -4,10 +4,10 @@
             <h2>菜单管理</h2>
             <!-- 租户切换器 -->
             <div class="tenant-selector">
-                <el-select v-model="currentTenantId" placeholder="请选择租户" filterable @change="handleTenantChange"
+                <el-select v-model="currentTenantCode" placeholder="请选择租户" filterable @change="handleTenantChange"
                     :loading="tenantLoading" :disabled="tenantList.length === 0">
-                    <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
-                        :value="tenant.id"></el-option>
+                    <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
+                        :value="tenant.tenantCode"></el-option>
                 </el-select>
             </div>
         </div>
@@ -155,7 +155,7 @@ export default {
             // 租户相关数据
             tenantLoading: false,
             tenantList: [],
-            currentTenantId: '',
+            currentTenantCode: '',
             // 模块列表
             moduleList: [],
             form: {
@@ -206,13 +206,13 @@ export default {
     computed: {
         // 当前租户名称
         currentTenantName() {
-            if (!this.currentTenantId) return '请选择租户'
-            const tenant = this.tenantList.find(t => t.id === this.currentTenantId)
+            if (!this.currentTenantCode) return '请选择租户'
+            const tenant = this.tenantList.find(t => t.tenantCode === this.currentTenantCode)
             return tenant ? tenant.tenantName : '未知租户'
         },
         // 获取所有租户ID列表
-        allTenantIds() {
-            return this.tenantList.map(t => t.id)
+        allTenantCodes() {
+            return this.tenantList.map(t => t.tenantCode)
         }
     },
     mounted() {
@@ -235,15 +235,15 @@ export default {
                 this.tenantList = res.data || res || []
 
                 // 如果没有选中租户且有租户列表，默认选中第一个
-                if (!this.currentTenantId && this.tenantList.length > 0) {
-                    this.currentTenantId = this.tenantList[0].id
+                if (!this.currentTenantCode && this.tenantList.length > 0) {
+                    this.currentTenantCode = this.tenantList[0].tenantCode
                     // 为租户初始化菜单状态（如不存在）
-                    await this.initTenantMenuStatusIfNeeded(this.currentTenantId)
+                    await this.initTenantMenuStatusIfNeeded(this.currentTenantCode)
                     this.loadData()
                     this.loadMenuTreeOptions()
-                } else if (this.currentTenantId) {
+                } else if (this.currentTenantCode) {
                     // 确保当前租户有菜单状态
-                    await this.initTenantMenuStatusIfNeeded(this.currentTenantId)
+                    await this.initTenantMenuStatusIfNeeded(this.currentTenantCode)
                     this.loadData()
                     this.loadMenuTreeOptions()
                 }
@@ -255,19 +255,19 @@ export default {
             }
         },
         // 初始化租户菜单状态（如不存在）
-        async initTenantMenuStatusIfNeeded(tenantId) {
+        async initTenantMenuStatusIfNeeded(tenantCode) {
             try {
-                await initTenantMenuStatus(tenantId)
+                await initTenantMenuStatus(tenantCode)
             } catch (error) {
                 console.error('初始化租户菜单状态失败:', error)
             }
         },
         // 租户切换
-        async handleTenantChange(tenantId) {
-            const tenant = this.tenantList.find(t => t.id === tenantId)
+        async handleTenantChange(tenantCode) {
+            const tenant = this.tenantList.find(t => t.tenantCode === tenantCode)
             this.$message.success(`已切换至【${tenant ? tenant.tenantName : ''}】租户`)
             // 确保租户有菜单状态
-            await this.initTenantMenuStatusIfNeeded(tenantId)
+            await this.initTenantMenuStatusIfNeeded(tenantCode)
             this.loadData()
             this.loadMenuTreeOptions()
         },
@@ -287,23 +287,23 @@ export default {
             console.log('选择的moduleCode:', value, '模块名称:', this.moduleList.find(m => m.moduleCode === value)?.moduleName)
         },
         // 外部触发的租户切换
-        async handleExternalTenantChange(tenantId) {
-            if (tenantId && tenantId !== this.currentTenantId) {
-                this.currentTenantId = tenantId
+        async handleExternalTenantChange(tenantCode) {
+            if (tenantCode && tenantCode !== this.currentTenantCode) {
+                this.currentTenantCode = tenantCode
                 // 确保租户有菜单状态
-                await this.initTenantMenuStatusIfNeeded(tenantId)
+                await this.initTenantMenuStatusIfNeeded(tenantCode)
                 this.loadData()
                 this.loadMenuTreeOptions()
             }
         },
         // 加载菜单数据（产品智能定制模块）
         loadData() {
-            if (!this.currentTenantId) {
+            if (!this.currentTenantCode) {
                 this.tableData = []
                 return
             }
             this.tableLoading = true
-            getProductCustomMenuList(this.currentTenantId).then(res => {
+            getProductCustomMenuList(this.currentTenantCode).then(res => {
                 this.tableData = res.data || []
             }).finally(() => {
                 this.tableLoading = false
@@ -311,11 +311,11 @@ export default {
         },
         // 加载菜单树选项（产品智能定制模块）
         loadMenuTreeOptions() {
-            if (!this.currentTenantId) {
+            if (!this.currentTenantCode) {
                 this.menuTreeOptions = []
                 return
             }
-            getProductCustomMenuTreeOptions(this.currentTenantId).then(res => {
+            getProductCustomMenuTreeOptions(this.currentTenantCode).then(res => {
                 this.menuTreeOptions = res.data || []
             })
         },
@@ -403,7 +403,7 @@ export default {
                     if (this.dialogType === 'add') {
                         // 新增：创建全局记录并为所有租户生成状态记录
                         console.log('提交表单数据:', JSON.stringify(this.form))
-                        saveProductCustomMenu(this.form, this.allTenantIds).then(() => {
+                        saveProductCustomMenu(this.form, this.allTenantCodes).then(() => {
                             handleSuccess(true)
                         }).catch(err => {
                             if (err.message && err.message.includes('父菜单不能选择自身或子菜单')) {
@@ -416,7 +416,7 @@ export default {
                         })
                     } else {
                         // 修改：结构字段全局生效
-                        updateProductCustomMenu(this.form, this.currentTenantId).then(() => {
+                        updateProductCustomMenu(this.form, this.currentTenantCode).then(() => {
                             handleSuccess(false)
                         }).catch(err => {
                             if (err.message && err.message.includes('父菜单不能选择自身或子菜单')) {
@@ -458,7 +458,7 @@ export default {
             updateProductCustomMenu({
                 id: row.id,
                 status: row.status
-            }, this.currentTenantId).then(() => {
+            }, this.currentTenantCode).then(() => {
                 this.$message.success('状态更新成功（仅当前租户）')
             }).catch(() => {
                 // 如果失败，回滚状态

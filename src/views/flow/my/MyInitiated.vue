@@ -27,7 +27,7 @@
           <!-- 多租户模块显示租户选择器 -->
           <el-select v-model="filterTenantCode" placeholder="选择租户" clearable style="width: 150px;"
             v-if="isMultiTenantModule" @change="handleTenantChange">
-            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
+            <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
           </el-select>
         </div>
       </div>
@@ -130,7 +130,6 @@ export default {
       flowNodeLoading: false,
       // 租户筛选
       tenantList: [],
-      filterTenantId: null,
       filterTenantCode: ''
     }
   },
@@ -173,7 +172,7 @@ export default {
       // 重置流程、节点、租户和资产类型筛选
       this.filterFlowCode = ''
       this.filterFlowId = null
-      this.filterTenantId = null
+      this.filterTenantCode = null
       this.filterTenantCode = ''
       this.filterAssetTypeId = null
       this.filterTypeCode = ''

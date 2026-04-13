@@ -14,11 +14,11 @@
             <el-option v-for="item in modules" :key="item.code" :label="item.label" :value="item.code"></el-option>
           </el-select>
           <!-- 多租户模块显示租户选择器 -->
-          <el-select v-if="isMultiTenantModule" v-model="currentTenantId" placeholder="请选择租户" filterable
+          <el-select v-if="isMultiTenantModule" v-model="currentTenantCode" placeholder="请选择租户" filterable
             @change="handleTenantChange" :loading="tenantLoading" :disabled="tenantList.length === 0"
             class="tenant-select">
-            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName"
-              :value="tenant.id"></el-option>
+            <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName"
+              :value="tenant.tenantCode"></el-option>
           </el-select>
         </div>
         <el-button type="primary" icon="el-icon-plus" @click="handleAdd" class="add-btn">新增菜单</el-button>
@@ -140,7 +140,7 @@ export default {
       // 租户相关数据
       tenantLoading: false,
       tenantList: [],
-      currentTenantId: '',
+      currentTenantCode: '',
       form: {
         id: null,
         parentId: 0,
@@ -151,7 +151,7 @@ export default {
         status: 1,
         horizontalMenu: 0,
         moduleCode: '',
-        tenantId: ''
+        tenantCode: ''
       },
       rules: {
         menuName: [{
@@ -219,7 +219,7 @@ export default {
         this.loadTenantList()
       } else {
         // 切换到其他模块时清空租户
-        this.currentTenantId = ''
+        this.currentTenantCode = ''
         this.tenantList = []
       }
       this.loadData()
@@ -239,8 +239,8 @@ export default {
         this.tenantList = res.data || res || []
 
         // 如果没有选中租户且有租户列表，默认选中第一个
-        if (!this.currentTenantId && this.tenantList.length > 0) {
-          this.currentTenantId = this.tenantList[0].id
+        if (!this.currentTenantCode && this.tenantList.length > 0) {
+          this.currentTenantCode = this.tenantList[0].tenantCode
         }
       } catch (error) {
         console.error('加载租户列表失败:', error)
@@ -250,8 +250,8 @@ export default {
       }
     },
     // 租户切换
-    handleTenantChange(tenantId) {
-      const tenant = this.tenantList.find(t => t.id === tenantId)
+    handleTenantChange(tenantCode) {
+      const tenant = this.tenantList.find(t => t.tenantCode === tenantCode)
       this.$message.success(`已切换至【${tenant ? tenant.tenantName : ''}】租户`)
       this.loadData()
       this.loadMenuTreeOptions()
@@ -261,8 +261,8 @@ export default {
       const moduleCode = this.searchForm.moduleCode || this.currentModule
       const params = { moduleCode }
       // 多租户模块需要传递租户ID
-      if (this.isMultiTenantModule && this.currentTenantId) {
-        params.tenantId = this.currentTenantId
+      if (this.isMultiTenantModule && this.currentTenantCode) {
+        params.tenantCode = this.currentTenantCode
       }
       getMenuTree(params).then(res => {
         this.tableData = res.data || []
@@ -274,8 +274,8 @@ export default {
       const moduleCode = this.searchForm.moduleCode || this.currentModule
       const params = { moduleCode }
       // 多租户模块需要传递租户ID
-      if (this.isMultiTenantModule && this.currentTenantId) {
-        params.tenantId = this.currentTenantId
+      if (this.isMultiTenantModule && this.currentTenantCode) {
+        params.tenantCode = this.currentTenantCode
       }
       getMenuTreeOptions(params).then(res => {
         this.menuTreeOptions = res.data || []
@@ -321,14 +321,14 @@ export default {
         status: 1,
         horizontalMenu: 0,
         moduleCode: moduleCode,
-        tenantId: moduleCode === 'bi_wx_product' ? this.currentTenantId : ''
+        tenantCode: moduleCode === 'bi_wx_product' ? this.currentTenantCode : ''
       }
       this.parentIdPath = null
       this.dialogVisible = true
       this.loadMenuTreeOptions()
     },
     handleModuleChange() {
-      this.currentTenantId = ''
+      this.currentTenantCode = ''
       this.tenantList = []
       // 如果切换到多租户模块，加载租户列表
       if (this.isMultiTenantModule) {
@@ -350,7 +350,7 @@ export default {
         status: 1,
         horizontalMenu: 0,
         moduleCode: this.currentModule,
-        tenantId: this.currentModule === 'bi_wx_product' ? this.currentTenantId : ''
+        tenantCode: this.currentModule === 'bi_wx_product' ? this.currentTenantCode : ''
       }
       this.parentIdPath = row.id
       this.dialogVisible = true

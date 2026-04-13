@@ -128,36 +128,36 @@ export function updateMenuStatus(id, status) {
 }
 
 // 跨租户操作接口（产品智能定制模块使用）
-export function addMenuAllTenants(data, tenantIds) {
+export function addMenuAllTenants(data, tenantCodes) {
   return request({
     url: '/menu/batch/tenants',
     method: 'post',
-    data: { ...data, tenantIds }
+    data: { ...data, tenantCodes }
   })
 }
 
-export function updateMenuAllTenants(data, tenantIds) {
+export function updateMenuAllTenants(data, tenantCodes) {
   return request({
     url: '/menu/batch/tenants',
     method: 'put',
-    data: { ...data, tenantIds }
+    data: { ...data, tenantCodes }
   })
 }
 
-export function deleteMenuAllTenants(id, tenantIds) {
+export function deleteMenuAllTenants(id, tenantCodes) {
   return request({
     url: `/menu/batch/tenants/${id}`,
     method: 'delete',
-    params: { tenantIds: tenantIds.join(',') }
+    params: { tenantCodes: tenantCodes.join(',') }
   })
 }
 
 // 仅修改当前租户的菜单状态
-export function updateMenuStatusCurrentTenant(id, status, tenantId) {
+export function updateMenuStatusCurrentTenant(id, status, tenantCode) {
   return request({
     url: `/menu/status/${id}`,
     method: 'put',
-    params: { status, tenantId }
+    params: { status, tenantCode }
   })
 }
 
@@ -166,33 +166,33 @@ export function updateMenuStatusCurrentTenant(id, status, tenantId) {
 /**
  * 获取产品智能定制菜单列表（合并全局结构+租户状态）
  */
-export function getProductCustomMenuList(tenantId) {
+export function getProductCustomMenuList(tenantCode) {
   return request({
     url: '/menu/tenant-product-list',
     method: 'get',
-    params: { tenantId }
+    params: { tenantCode }
   })
 }
 
 /**
  * 获取产品智能定制菜单树（合并全局结构+租户状态）
  */
-export function getProductCustomMenuTree(tenantId) {
+export function getProductCustomMenuTree(tenantCode) {
   return request({
     url: '/menu/tenant-product-tree',
     method: 'get',
-    params: { tenantId }
+    params: { tenantCode }
   })
 }
 
 /**
  * 获取产品智能定制菜单树选项（用于父菜单选择）
  */
-export function getProductCustomMenuTreeOptions(tenantId) {
+export function getProductCustomMenuTreeOptions(tenantCode) {
   return request({
     url: '/menu/tenant-product-treeOptions',
     method: 'get',
-    params: { tenantId }
+    params: { tenantCode }
   })
 }
 
@@ -200,11 +200,11 @@ export function getProductCustomMenuTreeOptions(tenantId) {
  * 更新产品智能定制菜单
  * 结构字段全局生效，status仅租户生效
  */
-export function updateProductCustomMenu(menu, operateTenantId) {
+export function updateProductCustomMenu(menu, operateTenantCode) {
   return request({
     url: '/menu/update-product-custom',
     method: 'post',
-    params: { operateTenantId },
+    params: { operateTenantCode },
     data: menu
   })
 }
@@ -222,11 +222,11 @@ export function deleteProductCustomMenu(id) {
 /**
  * 新增产品智能定制菜单（全局记录+所有租户状态记录）
  */
-export function saveProductCustomMenu(menu, tenantIds) {
+export function saveProductCustomMenu(menu, tenantCodes) {
   return request({
     url: '/menu/save-product-custom',
     method: 'post',
-    params: { tenantIds: tenantIds.join(',') },
+    params: { tenantCodes: tenantCodes.join(',') },
     data: menu
   })
 }
@@ -244,11 +244,11 @@ export function syncProductCustomMenu() {
 /**
  * 初始化租户菜单状态
  */
-export function initTenantMenuStatus(tenantId) {
+export function initTenantMenuStatus(tenantCode) {
   return request({
     url: '/menu/init-tenant-status',
     method: 'post',
-    params: { tenantId }
+    params: { tenantCode }
   })
 }
 
@@ -306,18 +306,18 @@ export function deleteRole(id) {
     method: 'delete'
   })
 }
-export function getRoleMenus(roleId, moduleCode, tenantId) {
+export function getRoleMenus(roleId, moduleCode, tenantCode) {
   return request({
     url: `/role/${roleId}/menus`,
     method: 'get',
-    params: { moduleCode, tenantId }
+    params: { moduleCode, tenantCode }
   })
 }
-export function bindRoleMenus(roleId, data, tenantId) {
+export function bindRoleMenus(roleId, data, tenantCode) {
   return request({
     url: `/role/${roleId}/menus`,
     method: 'post',
-    data: { ...data, tenantId }
+    data: { ...data, tenantCode }
   })
 }
 export function getRoleUsers(roleId) {
@@ -342,43 +342,43 @@ export function bindRoleApis(roleId, data) {
   })
 }
 
-export function getRoleUserList(roleId, moduleCode, tenantId) {
+export function getRoleUserList(roleId, moduleCode, tenantCode) {
   return request({
     url: `/role/user/list/${roleId}`,
     method: 'get',
-    params: { moduleCode, tenantId }
+    params: { moduleCode, tenantCode }
   })
 }
 
-export function getOptionalUsers(roleId, params, tenantId) {
+export function getOptionalUsers(roleId, params, tenantCode) {
   return request({
     url: `/role/user/optional/${roleId}`,
     method: 'get',
-    params: { ...params, tenantId }
+    params: { ...params, tenantCode }
   })
 }
 
-export function bindRoleUsersBatch(data, tenantId) {
+export function bindRoleUsersBatch(data, tenantCode) {
   return request({
     url: '/role/user/bind',
     method: 'post',
-    data: { ...data, tenantId }
+    data: { ...data, tenantCode }
   })
 }
 
-export function unbindRoleUsers(data, tenantId) {
+export function unbindRoleUsers(data, tenantCode) {
   return request({
     url: '/role/user/unbind',
     method: 'post',
-    data: { ...data, tenantId }
+    data: { ...data, tenantCode }
   })
 }
 
-export function clearRoleUsers(roleId, moduleCode, tenantId) {
+export function clearRoleUsers(roleId, moduleCode, tenantCode) {
   return request({
     url: `/role/user/clear/${roleId}`,
     method: 'post',
-    params: { moduleCode, tenantId }
+    params: { moduleCode, tenantCode }
   })
 }
 
@@ -644,7 +644,7 @@ export function checkAssetTypeCode(typeCode, excludeId) {
 // ===================== 资产分配管理 =====================
 /**
  * 分页获取指定模块+资产类型下分配的资产
- * @param {object} params - { moduleCode, typeId, tenantId, pageNum, pageSize }
+ * @param {object} params - { moduleCode, typeId, tenantCode, pageNum, pageSize }
  */
 export function getAllocatedAssets(params) {
   return request({
@@ -656,7 +656,7 @@ export function getAllocatedAssets(params) {
 
 /**
  * 新增分配资产（按模块+资产类型）
- * @param {object} data - { moduleCode, typeId, tenantId, assetName, assetCode, assetDesc }
+ * @param {object} data - { moduleCode, typeId, tenantCode, assetName, assetCode, assetDesc }
  */
 export function allocateAsset(data) {
   return request({

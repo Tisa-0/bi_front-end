@@ -106,7 +106,7 @@
                 </el-form-item>
                 <!-- 多租户模块需选择租户 -->
                 <el-form-item label="选择租户" v-if="roleDialogNeedSelectTenant">
-                    <el-select v-model="roleDialogTenantId" placeholder="请选择租户" style="width: 100%"
+                    <el-select v-model="roleDialogTenantCode" placeholder="请选择租户" style="width: 100%"
                         @change="handleRoleTenantChange">
                         <el-option v-for="tenant in roleDialogTenantList" :key="tenant.tenantCode"
                             :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
@@ -156,7 +156,7 @@
                     </div>
                     <div class="filter-item" v-if="assetModuleCode && assetModuleIsMultiTenant">
                         <span class="filter-label">选择租户：</span>
-                        <el-select v-model="assetTenantId" placeholder="请选择租户" style="width: 160px;"
+                        <el-select v-model="assetTenantCode" placeholder="请选择租户" style="width: 160px;"
                             @change="handleAssetTenantChange" clearable>
                             <el-option v-for="item in assetTenantList" :key="item.tenantCode"
                                 :label="item.tenantName" :value="item.tenantCode"></el-option>
@@ -335,7 +335,7 @@ export default {
             currentUserId: null,
             // 绑定角色弹窗内的变量
             roleDialogModuleCode: 'bi_workstation',
-            roleDialogTenantId: null,
+            roleDialogTenantCode: null,
             roleDialogTenantList: [],
             roleDialogRoles: [],
             selectedRoles: [],
@@ -344,7 +344,7 @@ export default {
             currentAssetUser: null,
             assetModuleCode: '',             // 选中的模块编码
             assetTypeId: null,               // 选中的资产类型ID
-            assetTenantId: null,             // 选中的租户编码
+            assetTenantCode: null,             // 选中的租户编码
             assetModules: [],                // 弹窗内可选模块列表（从接口加载）
             assetModuleIsMultiTenant: false, // 当前选中模块是否多租户
             assetTypeList: [],               // 当前模块下的资产类型列表
@@ -403,7 +403,7 @@ export default {
             this.roleDialogModuleCode = preferred
                 ? preferred.code
                 : (this.orgDialogModules[0] && this.orgDialogModules[0].code) || ''
-            this.roleDialogTenantId = null
+            this.roleDialogTenantCode = null
             this.roleDialogTenantList = []
             this.roleDialogRoles = []
             this.selectedRoles = []
@@ -433,9 +433,9 @@ export default {
             return getTenantList({}).then(res => {
                 this.roleDialogTenantList = res.data || []
                 if (this.roleDialogTenantList.length > 0) {
-                    this.roleDialogTenantId = this.roleDialogTenantList[0].tenantCode
+                    this.roleDialogTenantCode = this.roleDialogTenantList[0].tenantCode
                 } else {
-                    this.roleDialogTenantId = null
+                    this.roleDialogTenantCode = null
                 }
             })
         },
@@ -446,10 +446,10 @@ export default {
                 return
             }
             if (this.roleDialogNeedSelectTenant) {
-                if (this.roleDialogTenantId) {
+                if (this.roleDialogTenantCode) {
                     getRoleList({
                         moduleCode: this.roleDialogModuleCode,
-                        tenantCode: this.roleDialogTenantId
+                        tenantCode: this.roleDialogTenantCode
                     }).then(res => {
                         this.roleDialogRoles = res.data.records || []
                     })
@@ -470,7 +470,7 @@ export default {
                     this.loadUserBoundRoles()
                 })
             } else {
-                this.roleDialogTenantId = null
+                this.roleDialogTenantCode = null
                 this.roleDialogTenantList = []
                 this.loadRoleDialogRoles()
                 this.loadUserBoundRoles()
@@ -553,8 +553,8 @@ export default {
             const params = {
                 moduleCode: this.roleDialogModuleCode
             }
-            if (this.roleDialogNeedSelectTenant && this.roleDialogTenantId) {
-                params.tenantCode = this.roleDialogTenantId
+            if (this.roleDialogNeedSelectTenant && this.roleDialogTenantCode) {
+                params.tenantCode = this.roleDialogTenantCode
             }
             getUserRoles(this.currentUserId, params).then(res => {
                 this.selectedRoles = res.data || []
@@ -565,7 +565,7 @@ export default {
                 this.$message.warning('暂无可用模块或请先选择模块')
                 return
             }
-            if (this.roleDialogNeedSelectTenant && !this.roleDialogTenantId) {
+            if (this.roleDialogNeedSelectTenant && !this.roleDialogTenantCode) {
                 this.$message.warning('请先选择租户')
                 return
             }
@@ -574,8 +574,8 @@ export default {
                 roleIds: this.selectedRoles,
                 moduleCode: this.roleDialogModuleCode
             }
-            if (this.roleDialogNeedSelectTenant && this.roleDialogTenantId) {
-                data.tenantCode = this.roleDialogTenantId
+            if (this.roleDialogNeedSelectTenant && this.roleDialogTenantCode) {
+                data.tenantCode = this.roleDialogTenantCode
             }
             bindUserRoles(this.currentUserId, data).then(() => {
                 this.$message.success('绑定成功')
@@ -586,7 +586,7 @@ export default {
         },
         handleRoleDialogClosed() {
             this.roleDialogModuleCode = 'bi_workstation'
-            this.roleDialogTenantId = null
+            this.roleDialogTenantCode = null
             this.roleDialogTenantList = []
             this.roleDialogRoles = []
             this.selectedRoles = []
@@ -714,7 +714,7 @@ export default {
             // 重置筛选条件
             this.assetModuleCode = ''
             this.assetTypeId = null
-            this.assetTenantId = null
+            this.assetTenantCode = null
             this.assetModules = []
             this.assetModuleIsMultiTenant = false
             this.assetTypeList = []
@@ -738,7 +738,7 @@ export default {
         // 资产管理弹窗 - 模块切换
         async handleAssetModuleChange() {
             this.assetTypeId = null
-            this.assetTenantId = null
+            this.assetTenantCode = null
             this.assetTypeList = []
             this.assetTenantList = []
             this.boundAssetList = []
@@ -796,8 +796,8 @@ export default {
             if (this.assetTypeId) {
                 params.typeId = this.assetTypeId
             }
-            if (this.assetModuleIsMultiTenant && this.assetTenantId) {
-                params.tenantCode = this.assetTenantId
+            if (this.assetModuleIsMultiTenant && this.assetTenantCode) {
+                params.tenantCode = this.assetTenantCode
             }
             getUserAssetList(params).then(res => {
                 this.boundAssetList = res.data?.records || res.data || []
@@ -816,8 +816,8 @@ export default {
             if (this.assetTypeId) {
                 params.typeId = this.assetTypeId
             }
-            if (this.assetModuleIsMultiTenant && this.assetTenantId) {
-                params.tenantCode = this.assetTenantId
+            if (this.assetModuleIsMultiTenant && this.assetTenantCode) {
+                params.tenantCode = this.assetTenantCode
             }
             getAvailableAssets(params).then(res => {
                 const boundIds = this.boundAssetList.map(item => item.assetId)
@@ -845,8 +845,8 @@ export default {
             if (this.assetTypeId) {
                 data.typeId = this.assetTypeId
             }
-            if (this.assetModuleIsMultiTenant && this.assetTenantId) {
-                data.tenantCode = this.assetTenantId
+            if (this.assetModuleIsMultiTenant && this.assetTenantCode) {
+                data.tenantCode = this.assetTenantCode
             }
             bindUserAssets(data).then(() => {
                 this.$message.success('绑定成功')
@@ -877,7 +877,7 @@ export default {
             this.currentAssetUser = null
             this.assetModuleCode = ''
             this.assetTypeId = null
-            this.assetTenantId = null
+            this.assetTenantCode = null
             this.assetModules = []
             this.assetModuleIsMultiTenant = false
             this.assetTypeList = []

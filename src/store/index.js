@@ -14,7 +14,7 @@ export default new Vuex.Store({
     menuList: [],
     // 租户相关状态
     tenantList: [],
-    currentTenantId: localStorage.getItem('currentTenantId') || ''
+    currentTenantCode: localStorage.getItem('currentTenantCode') || ''
   },
   mutations: {
     SET_TOKEN(state, token) {
@@ -45,9 +45,9 @@ export default new Vuex.Store({
     SET_TENANT_LIST(state, tenantList) {
       state.tenantList = tenantList
     },
-    SET_CURRENT_TENANT(state, tenantId) {
-      state.currentTenantId = tenantId
-      localStorage.setItem('currentTenantId', tenantId)
+    SET_CURRENT_TENANT_CODE(state, tenantCode) {
+      state.currentTenantCode = tenantCode
+      localStorage.setItem('currentTenantCode', tenantCode)
     },
     CLEAR_USER(state) {
       state.token = ''
@@ -56,11 +56,11 @@ export default new Vuex.Store({
       state.currentModule = ''
       state.menuList = []
       state.tenantList = []
-      state.currentTenantId = ''
+      state.currentTenantCode = ''
       localStorage.removeItem('token')
       localStorage.removeItem('userInfo')
       localStorage.removeItem('currentModule')
-      localStorage.removeItem('currentTenantId')
+      localStorage.removeItem('currentTenantCode')
     }
   },
   actions: {
@@ -105,7 +105,7 @@ export default new Vuex.Store({
     menuList: state => state.menuList,
     // 租户相关getters
     tenantList: state => state.tenantList,
-    currentTenantId: state => state.currentTenantId,
+    currentTenantCode: state => state.currentTenantCode,
     // 判断当前模块是否是多租户模块
     isCurrentModuleMultiTenant: state => {
       const currentModule = state.modules.find(m => m.moduleCode === state.currentModule)

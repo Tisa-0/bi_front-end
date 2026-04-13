@@ -19,9 +19,9 @@ export function getTenantPage(params) {
 }
 
 // 获取租户详情
-export function getTenantById(id) {
+export function getTenantByCode(tenantCode) {
   return request({
-    url: `/tenant/${id}`,
+    url: `/tenant/${tenantCode}`,
     method: 'get'
   })
 }
@@ -45,9 +45,9 @@ export function updateTenant(data) {
 }
 
 // 删除租户
-export function deleteTenant(id) {
+export function deleteTenant(tenantCode) {
   return request({
-    url: `/tenant/${id}`,
+    url: `/tenant/${tenantCode}`,
     method: 'delete'
   })
 }

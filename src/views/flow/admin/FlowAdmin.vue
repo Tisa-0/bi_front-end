@@ -25,7 +25,7 @@
                     </el-select>
                     <el-select v-model="filterTenantCode" placeholder="选择租户" clearable style="width: 150px; margin-right: 10px;"
                         @change="handleTenantChange">
-                        <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
+                        <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
                     </el-select>
                 </div>
             </div>
@@ -227,7 +227,7 @@ export default {
     },
     computed: {
         showTenantColumn() {
-            return this.taskList.some(item => item.tenantId != null && item.tenantId !== 0)
+            return this.taskList.some(item => item.tenantCode != null && item.tenantCode !== 0)
         },
         getEmptyDescription() {
             const descriptions = {

@@ -373,14 +373,14 @@ export function rollbackFlow(instanceId, userId) {
 /**
  * @param {string} moduleCode - 模块编码
  * @param {string} roleIds - 逗号分隔的角色ID
- * @param {number|null} tenantId - 租户ID（可为null）
+ * @param {string|null} tenantCode - 租户编码（可为null）
  * @param {number|null} sourceOrgId - 发起机构ID（可为null）
  * @returns {Promise} 用户列表 [{id, username}, ...]
  */
-export function getRoleDynamicUsers(moduleCode, roleIds, tenantId, sourceOrgId) {
+export function getRoleDynamicUsers(moduleCode, roleIds, tenantCode, sourceOrgId) {
   return request({
     url: '/flow/instance/roleDynamicUsers',
     method: 'get',
-    params: { moduleCode, roleIds, tenantId, sourceOrgId }
+    params: { moduleCode, roleIds, tenantCode, sourceOrgId }
   });
 }

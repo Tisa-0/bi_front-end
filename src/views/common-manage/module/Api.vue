@@ -22,8 +22,8 @@
         </el-form-item>
         <!-- 多租户模块专属：租户选择器 -->
         <el-form-item label="选择租户" v-if="isMultiTenantModule">
-          <el-select v-model="selectedTenantId" placeholder="请选择租户" clearable @change="handleTenantChange" :loading="tenantLoading">
-            <el-option v-for="tenant in tenantList" :key="tenant.id" :label="tenant.tenantName" :value="tenant.id"></el-option>
+          <el-select v-model="selectedTenantCode" placeholder="请选择租户" clearable @change="handleTenantChange" :loading="tenantLoading">
+            <el-option v-for="tenant in tenantList" :key="tenant.tenantCode" :label="tenant.tenantName" :value="tenant.tenantCode"></el-option>
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -156,7 +156,7 @@ export default {
       // 租户相关（多租户模块）
       tenantLoading: false,
       tenantList: [],
-      selectedTenantId: null,
+      selectedTenantCode: null,
       form: {
         id: null,
         apiPath: '',
@@ -232,7 +232,7 @@ export default {
           this.loadTenants()
         } else {
           this.tenantList = []
-          this.selectedTenantId = null
+          this.selectedTenantCode = null
         }
       }
     }
@@ -248,8 +248,8 @@ export default {
         requestMethod: this.searchForm.requestMethod
       }
       // 多租户模块需要添加租户ID
-      if (this.isMultiTenantModule && this.selectedTenantId) {
-        params.tenantId = this.selectedTenantId
+      if (this.isMultiTenantModule && this.selectedTenantCode) {
+        params.tenantCode = this.selectedTenantCode
       }
       getApiList(params).then(res => {
         this.tableData = res.data.records || []
@@ -265,12 +265,12 @@ export default {
         this.tenantList = res.data || []
         if (this.tenantList.length > 0) {
           // 保持之前选择的租户，如果不存在则选择第一个
-          const exists = this.tenantList.find(t => t.id === this.selectedTenantId)
+          const exists = this.tenantList.find(t => t.tenantCode === this.selectedTenantCode)
           if (!exists) {
-            this.selectedTenantId = this.tenantList[0].id
+            this.selectedTenantCode = this.tenantList[0].tenantCode
           }
         } else {
-          this.selectedTenantId = null
+          this.selectedTenantCode = null
         }
       }).finally(() => {
         this.tenantLoading = false
@@ -290,7 +290,7 @@ export default {
       this.loadData()
     },
     handleModuleChange() {
-      this.selectedTenantId = null
+      this.selectedTenantCode = null
       this.tenantList = []
       // 如果切换到多租户模块，加载租户列表
       if (this.isMultiTenantModule) {
