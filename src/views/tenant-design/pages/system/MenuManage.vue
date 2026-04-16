@@ -34,7 +34,7 @@
                 </div>
 
                 <!-- 树形表格 -->
-                <el-table :data="tableData" row-key="id" v-loading="tableLoading" class="modern-table modern-tree-table"
+                <el-table :data="tableData" row-key="menuId" v-loading="tableLoading" class="modern-table modern-tree-table"
                     :tree-props="{ children: 'children', hasChildren: 'hasChildren' }">
                     <el-table-column prop="menuName" label="菜单名称" min-width="180"></el-table-column>
                     <el-table-column prop="path" label="路由路径" min-width="150"></el-table-column>
@@ -73,7 +73,7 @@
                 </el-form-item>
                 <el-form-item label="父级菜单" prop="parentId">
                     <el-cascader v-model="parentIdPath" :options="menuTreeOptions"
-                        :props="{ expandTrigger: 'hover', label: 'menuName', value: 'id', checkStrictly: true, emitPath: false }"
+                        :props="{ expandTrigger: 'hover', label: 'menuName', value: 'menuId', checkStrictly: true, emitPath: false }"
                         placeholder="选择父菜单（顶级菜单请留空）" clearable style="width: 100%">
                     </el-cascader>
                 </el-form-item>
@@ -132,10 +132,10 @@ export default {
     data() {
         // 自定义校验：父菜单不能选择自身或子菜单
         const validateParent = (rule, value, callback) => {
-            if (this.dialogType === 'edit' && this.form.id) {
+            if (this.dialogType === 'edit' && this.form.menuId) {
                 // 获取所有子菜单ID
-                const childIds = this.getAllChildIds(this.form.id, this.menuTreeOptions)
-                if (this.parentIdPath === this.form.id || (this.parentIdPath && childIds.includes(this.parentIdPath))) {
+                const childIds = this.getAllChildIds(this.form.menuId, this.menuTreeOptions)
+                if (this.parentIdPath === this.form.menuId || (this.parentIdPath && childIds.includes(this.parentIdPath))) {
                     callback(new Error('父菜单不能选择自身或子菜单'))
                     return
                 }
@@ -159,7 +159,7 @@ export default {
             // 模块列表
             moduleList: [],
             form: {
-                id: null,
+                menuId: null,
                 parentId: 0,
                 menuName: '',
                 path: '',
@@ -327,7 +327,7 @@ export default {
                     result.push(id)
                     const node = this.findNode(id, treeData)
                     if (node && node.children && node.children.length > 0) {
-                        findChildren(node.children.map(c => c.id))
+                        findChildren(node.children.map(c => c.menuId))
                     }
                 }
             }
@@ -337,7 +337,7 @@ export default {
         // 查找节点
         findNode(id, treeData) {
             for (const node of treeData) {
-                if (node.id === id) return node
+                if (node.menuId === id) return node
                 if (node.children && node.children.length > 0) {
                     const found = this.findNode(id, node.children)
                     if (found) return found
@@ -349,7 +349,7 @@ export default {
             this.dialogType = 'add'
             this.dialogTitle = '新增菜单'
             this.form = {
-                id: null,
+                menuId: null,
                 parentId: 0,
                 menuName: '',
                 path: '',
@@ -365,8 +365,8 @@ export default {
             this.dialogType = 'add'
             this.dialogTitle = '添加子菜单'
             this.form = {
-                id: null,
-                parentId: row.id,
+                menuId: null,
+                parentId: row.menuId,
                 menuName: '',
                 path: '',
                 component: '',
@@ -374,7 +374,7 @@ export default {
                 status: 1,
                 moduleCode: row.moduleCode || ''
             }
-            this.parentIdPath = row.id
+            this.parentIdPath = row.menuId
             this.dialogVisible = true
         },
         handleEdit(row) {
@@ -443,7 +443,7 @@ export default {
                 type: 'warning',
                 customClass: 'modern-confirm'
             }).then(() => {
-                deleteProductCustomMenu(row.id).then(() => {
+                deleteProductCustomMenu(row.menuId).then(() => {
                     this.$message.success('删除成功（已从所有租户中删除）')
                     this.loadData()
                     this.loadMenuTreeOptions()
@@ -454,9 +454,9 @@ export default {
         },
         // 修改菜单状态：仅对当前租户生效
         handleStatusChange(row) {
-            // 仅传递 id 和 status，触发后端的"仅更新status"逻辑
+            // 仅传递 menuId 和 status，触发后端的"仅更新status"逻辑
             updateProductCustomMenu({
-                id: row.id,
+                menuId: row.menuId,
                 status: row.status
             }, this.currentTenantCode).then(() => {
                 this.$message.success('状态更新成功（仅当前租户）')

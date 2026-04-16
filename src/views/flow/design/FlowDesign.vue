@@ -3,7 +3,7 @@
     <!-- 顶部操作栏 -->
     <div class="flow-header">
       <el-input v-model="flowName" placeholder="请输入流程名称" style="width: 200px;"></el-input>
-      <el-input v-if="!currentFlowId" v-model="flowCode" placeholder="请输入流程编码"
+      <el-input v-if="!currentFlowCode" v-model="flowCode" placeholder="请输入流程编码"
         style="width: 200px; margin-left: 10px;"></el-input>
       <el-input v-else v-model="flowCode" placeholder="流程编码" style="width: 200px; margin-left: 10px;"></el-input>
       <el-button @click="openFlowAttrDialog" style="margin-left: 10px;" class="flow-attr-btn">
@@ -151,18 +151,18 @@
                   <el-form-item label="审批人">
                     <el-select v-if="nodeForm.handlerType === 'role'" v-model="nodeForm.handlerIds" multiple
                       placeholder="选择角色" style="width: 100%;" @change="onHandlerIdsChange">
-                      <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
-                        :value="role.id.toString()"></el-option>
+                      <el-option v-for="role in roleList" :key="getRoleOptionValue(role)" :label="role.roleName"
+                        :value="getRoleOptionValue(role)"></el-option>
                     </el-select>
                     <el-select v-if="nodeForm.handlerType === 'role_dynamic_user'" v-model="nodeForm.handlerIds" multiple
                       placeholder="选择角色（支持多选）" style="width: 100%;" @change="onHandlerIdsChange">
-                      <el-option v-for="role in roleList" :key="role.id" :label="role.roleName"
-                        :value="role.id.toString()"></el-option>
+                      <el-option v-for="role in roleList" :key="getRoleOptionValue(role)" :label="role.roleName"
+                        :value="getRoleOptionValue(role)"></el-option>
                     </el-select>
                     <el-select v-if="nodeForm.handlerType === 'user'" v-model="nodeForm.handlerIds" multiple
                       placeholder="选择用户" style="width: 100%;">
-                      <el-option v-for="user in userList" :key="user.id" :label="user.username"
-                        :value="user.id.toString()"></el-option>
+                      <el-option v-for="user in userList" :key="getUserOptionValue(user)" :label="user.username"
+                        :value="getUserOptionValue(user)"></el-option>
                     </el-select>
                   </el-form-item>
 
@@ -284,7 +284,7 @@
         </el-form-item>
         <el-form-item label="流程所属资产">
           <el-select v-model="flowAttrForm.assetTypeId" placeholder="请先选择模块" style="width: 100%;" clearable :loading="assetTypeLoading">
-            <el-option v-for="t in assetTypeList" :key="t.id" :label="t.typeName" :value="t.id"></el-option>
+            <el-option v-for="t in assetTypeList" :key="t.typeCode" :label="t.typeName" :value="t.typeCode"></el-option>
           </el-select>
           <div style="color: #909399; font-size: 12px; margin-top: 4px;">
             关联资源类型后可对资产进行流程审批
@@ -413,8 +413,8 @@ export default {
       selectedModule: '', // 选中的模块
       nodes: [],
       selectedNode: null,
-      // 当前流程ID（编辑模式用）
-      currentFlowId: null,
+      // 当前流程编码（编辑模式用）
+      currentFlowCode: '',
       // 连线相关
       lines: [],
       draggingLine: null,
@@ -448,16 +448,16 @@ export default {
   mounted() {
     this.initData()
     // 检查是否为编辑模式
-    const flowId = this.$route.query.id
-    if (flowId) {
-      this.loadFlow(flowId)
+    const flowCode = this.$route.query.flowCode || this.$route.query.id
+    if (flowCode) {
+      this.loadFlow(flowCode)
     }
   },
   methods: {
     // 加载流程数据（编辑模式）
-    async loadFlow(flowId) {
+    async loadFlow(flowCode) {
       try {
-        const res = await getFlowDefinitionDetail(flowId)
+        const res = await getFlowDefinitionDetail(flowCode)
         const flow = res.data || res
 
         // 填充基本信息
@@ -465,7 +465,7 @@ export default {
         this.flowCode = flow.flowCode || ''
         this.flowModuleCode = flow.moduleCode || ''
         this.assetTypeId = flow.assetTypeId || null
-        this.currentFlowId = flow.id
+        this.currentFlowCode = flow.flowCode || flowCode || ''
         this.canInitiate = flow.canInitiate !== undefined && flow.canInitiate !== null ? flow.canInitiate : 1
         this.needAttachment = flow.needAttachment !== undefined && flow.needAttachment !== null ? flow.needAttachment : 0
 
@@ -793,6 +793,16 @@ export default {
       this.checkOrgRelated()
     },
 
+    getRoleOptionValue(role) {
+      const raw = role && (role.roleCode !== undefined ? role.roleCode : role.id)
+      return raw === undefined || raw === null ? '' : String(raw)
+    },
+
+    getUserOptionValue(user) {
+      const raw = user && (user.id !== undefined ? user.id : user.userId)
+      return raw === undefined || raw === null ? '' : String(raw)
+    },
+
     // 将 handlerIds 归一化为数组：字符串或数组均可，返回数组
     normIds(val) {
       if (!val) return []
@@ -807,7 +817,7 @@ export default {
         this.nodeForm.orgRelated = false
         return
       }
-      const selectedRoles = this.roleList.filter(r => ids.includes(r.id.toString()))
+      const selectedRoles = this.roleList.filter(r => ids.includes(this.getRoleOptionValue(r)))
       this.nodeForm.orgRelated = selectedRoles.some(r => r.orgRelated === true || r.orgRelated === 1)
     },
 
@@ -819,13 +829,13 @@ export default {
       }
       if (handlerType === 'role') {
         const names = ids.map(id => {
-          const role = this.roleList.find(r => r.id.toString() === id)
+          const role = this.roleList.find(r => this.getRoleOptionValue(r) === id)
           return role ? role.roleName : id
         })
         return names.join('、')
       } else if (handlerType === 'user') {
         const names = ids.map(id => {
-          const user = this.userList.find(u => u.id.toString() === id)
+          const user = this.userList.find(u => this.getUserOptionValue(u) === id)
           return user ? user.username : id
         })
         return names.join('、')
@@ -1130,7 +1140,7 @@ export default {
     async openParamDialog() {
       this.paramDialogVisible = true
       // 如果是编辑模式，加载已有参数
-      if (this.currentFlowId) {
+      if (this.currentFlowCode) {
         await this.loadFlowParams()
       }
     },
@@ -1138,10 +1148,10 @@ export default {
     // 加载流程参数
     async loadFlowParams() {
       try {
-        const res = await getFlowTemplateParams(this.currentFlowId)
+        const res = await getFlowTemplateParams(this.currentFlowCode)
         if (res.data && res.data.length > 0) {
           this.flowParams = res.data.map(p => ({
-            id: p.id,
+            id: p.definitionParamId || p.id,
             paramCode: p.paramCode,
             paramName: p.paramName,
             paramType: p.paramType,
@@ -1205,8 +1215,8 @@ export default {
 
       try {
         // 保存参数到后端
-        if (this.currentFlowId) {
-          await saveFlowTemplateParams(this.currentFlowId, this.flowParams)
+        if (this.currentFlowCode) {
+          await saveFlowTemplateParams(this.currentFlowCode, this.flowParams)
           this.$message.success('参数配置保存成功')
         } else {
           // 新建流程时，先保存流程，再保存参数
@@ -1232,7 +1242,7 @@ export default {
 
       // 校验流程编码唯一性
       try {
-        const checkRes = await checkFlowCode(this.flowCode.trim(), this.currentFlowId || null)
+        const checkRes = await checkFlowCode(this.flowCode.trim(), this.currentFlowCode || null)
         if (checkRes.data === true) {
           this.$message.error('流程编码已存在，请使用其他编码')
           return
@@ -1274,7 +1284,6 @@ export default {
 
       // 组装流程数据
       const flowData = {
-        id: this.currentFlowId, // 更新时携带ID
         flowName: this.flowName,
         flowCode: this.flowCode || 'FLOW_' + Date.now(), // 使用用户输入的编码或自动生成
         moduleCode: this.flowModuleCode, // 流程所属模块
@@ -1291,7 +1300,7 @@ export default {
           }))
         }),
         nodes: this.nodes.map((n, index) => ({
-          uuid: n.id, // 传递节点ID用于排序
+          nodeId: n.id, // 与后端 flow_node_config.node_id 对齐，确保连线ID可正确匹配
           nodeKey: n.nodeKey || (n.type + '_' + (index + 1)), // 使用用户输入的nodeKey，没有则自动生成
           nodeName: n.name,
           nodeType: n.type,
@@ -1315,8 +1324,8 @@ export default {
       }
 
       try {
-        let savedFlowId = this.currentFlowId
-        if (this.currentFlowId) {
+        let savedFlowCode = this.currentFlowCode
+        if (this.currentFlowCode) {
           // 编辑模式：更新流程
           await updateFlowDefinition(flowData)
           this.$message.success('流程更新成功')
@@ -1324,16 +1333,18 @@ export default {
           // 新建模式
           const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
           const res = await saveFlowDefinition(flowData, userId)
-          // 获取保存后的流程ID
-          savedFlowId = res.data || res.id
-          this.currentFlowId = savedFlowId
+          // 获取保存后的流程编码
+          savedFlowCode = (typeof res.data === 'string')
+            ? res.data
+            : ((res.data && res.data.flowCode) || res.flowCode || flowData.flowCode)
+          this.currentFlowCode = savedFlowCode
           this.$message.success('流程保存成功')
         }
 
         // 保存流程参数配置
-        if (this.flowParams.length > 0 && savedFlowId) {
+        if (this.flowParams.length > 0 && savedFlowCode) {
           try {
-            await saveFlowTemplateParams(savedFlowId, this.flowParams)
+            await saveFlowTemplateParams(savedFlowCode, this.flowParams)
           } catch (paramError) {
             console.error('保存流程参数失败', paramError)
             // 参数保存失败不影响流程保存成功的结果

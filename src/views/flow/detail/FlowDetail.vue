@@ -64,7 +64,7 @@
         </div>
 
         <div v-for="(levelGroup, levelIndex) in groupedNodes" :key="levelGroup.level" class="level-row">
-          <!-- 同一层级的节点（并排显示） -->
+      <!-- 同一层级的节点（同一行展示并列节点） -->
           <div class="level-nodes">
             <div
               class="node-item"
@@ -195,6 +195,7 @@ export default {
         statusName: '',
         createTime: '',
         nodeList: [],
+        lineList: [],
         logList: [],
         attachmentUrl: '',
         attachmentName: '',
@@ -432,7 +433,7 @@ export default {
   align-items: center;
 }
 
-/* 同一层级的节点（并排显示） */
+/* 同一层级的节点（竖向展示） */
 .level-nodes {
   display: flex;
   flex-wrap: wrap;
@@ -549,6 +550,46 @@ export default {
   align-items: center;
   margin: 10px 0;
   height: 40px;
+}
+
+.line-relation-container {
+  margin-top: 20px;
+  padding: 12px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 6px;
+  background: #fafbfc;
+}
+
+.line-relation-title {
+  font-size: 13px;
+  color: #606266;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.line-relation-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.line-relation-item {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  color: #606266;
+}
+
+.line-node {
+  padding: 2px 8px;
+  background: #fff;
+  border: 1px solid #e4e7ed;
+  border-radius: 999px;
+}
+
+.line-arrow {
+  margin: 0 6px;
+  color: #909399;
 }
 
 .connector-line {

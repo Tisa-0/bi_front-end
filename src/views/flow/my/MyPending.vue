@@ -10,15 +10,47 @@
         </el-select>
         <el-select v-model="filterTypeCode" placeholder="选择资产类型" clearable style="width: 150px; margin-right: 10px;"
           :loading="assetTypeLoading" @change="handleAssetTypeChange">
-          <el-option v-for="t in assetTypeList" :key="t.id" :label="t.typeName" :value="t.typeCode"></el-option>
+          <el-option v-for="t in assetTypeList" :key="t.typeCode" :label="t.typeName" :value="t.typeCode"></el-option>
         </el-select>
         <el-select v-model="filterFlowCode" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
-          @change="handleFlowChange">
-          <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.flowCode"></el-option>
+          @change="handleFilterFlowChange">
+          <el-option v-for="flow in flowList" :key="flow.flowCode || flow.id" :label="flow.flowName" :value="flow.flowCode"></el-option>
         </el-select>
         <el-select v-model="filterNodeKey" placeholder="选择审批节点" clearable style="width: 150px; margin-right: 10px;"
-          :loading="flowNodeLoading" :disabled="!filterFlowId" @change="handleNodeChange">
+          :loading="flowNodeLoading" :disabled="!filterFlowCode" @change="handleNodeChange">
           <el-option v-for="node in flowNodeOptions" :key="node.nodeKey" :label="node.nodeName" :value="node.nodeKey"></el-option>
+        </el-select>
+        <el-popover
+          placement="bottom-start"
+          :width="400"
+          trigger="click"
+          v-model="filterOrgPopoverVisible">
+          <div style="max-height: 300px; overflow-y: auto;">
+            <el-tree
+              :data="orgTree"
+              node-key="id"
+              lazy
+              :load="loadOrgTreeNodes"
+              :props="{ label: 'name', children: 'children' }"
+              :expand-on-click-node="false"
+              :default-expanded-keys="[rootOrgCode]"
+              @node-click="handleFilterOrgNodeClick">
+            </el-tree>
+          </div>
+          <el-input
+            slot="reference"
+            v-model="filterOrgName"
+            placeholder="选择机构"
+            clearable
+            style="width: 180px; margin-right: 10px;"
+            @clear="clearOrgFilter">
+          </el-input>
+        </el-popover>
+        <el-select v-model="filterOrgScope" placeholder="机构范围" clearable style="width: 130px; margin-right: 10px;"
+          :disabled="!filterOrgCode" @change="handleOrgScopeChange">
+          <el-option label="本级" value="self"></el-option>
+          <el-option label="下一级" value="next"></el-option>
+          <el-option label="下辖" value="all"></el-option>
         </el-select>
         <!-- 多租户模块显示租户选择器 -->
         <el-select v-model="filterTenantCode" placeholder="选择租户" clearable style="width: 150px; margin-right: 10px;"
@@ -35,6 +67,12 @@
       <el-table-column prop="assetTypeName" label="资产类型" width="130"></el-table-column>
       <el-table-column prop="instanceName" label="实例名称" min-width="180"></el-table-column>
       <el-table-column prop="currentNodeName" label="当前节点" width="130"></el-table-column>
+      <el-table-column label="发起机构" min-width="140">
+        <template slot-scope="scope">
+          <span v-if="scope.row.sourceOrgId">{{ scope.row.sourceOrgName || scope.row.sourceOrgId }}</span>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="createTime" label="到达时间" width="170">
         <template slot-scope="scope">{{ formatDate(scope.row.createTime) }}</template>
       </el-table-column>
@@ -64,9 +102,9 @@
     <el-dialog title="发起流程" :visible.sync="startFlowDialogVisible" width="600px" @close="resetStartFlowForm">
       <el-form :model="startFlowForm" label-width="100px">
         <el-form-item label="选择流程" required>
-          <el-select v-model="startFlowForm.flowId" placeholder="请选择流程" style="width: 100%" @change="handleFlowChange">
-            <el-option v-for="flow in startableFlows" :key="flow.id" :label="flow.flowName"
-              :value="flow.id"></el-option>
+          <el-select v-model="startFlowForm.flowId" placeholder="请选择流程" style="width: 100%" @change="handleStartFlowChange">
+            <el-option v-for="flow in startableFlows" :key="flow.flowCode || flow.id" :label="flow.flowName"
+              :value="flow.flowCode || flow.id"></el-option>
           </el-select>
         </el-form-item>
 
@@ -196,7 +234,8 @@
                 <div style="max-height: 300px; overflow-y: auto;">
                   <el-tree ref="orgTreeRef" :data="orgTree"
                     :props="{ label: 'name', value: 'id', children: 'children' }" node-key="id"
-                    :expand-on-click-node="false" :default-expand-all="true"
+                    lazy :load="loadOrgTreeNodes"
+                    :expand-on-click-node="false" :default-expanded-keys="[rootOrgCode]"
                     @node-click="handleRoleDynamicOrgNodeClick">
                   </el-tree>
                 </div>
@@ -250,8 +289,10 @@
                     :data="orgTree"
                     :props="{ label: 'name', value: 'id', children: 'children' }"
                     node-key="id"
+                    lazy
+                    :load="loadOrgTreeNodes"
                     :expand-on-click-node="false"
-                    :default-expand-all="true"
+                    :default-expanded-keys="[rootOrgCode]"
                     @node-click="handleOrgNodeClick">
                   </el-tree>
                 </div>
@@ -367,7 +408,7 @@
 <script>
 import { queryFlow, startFlow, listFlowDefinition, getFlowDefinitionDetail, uploadFile, getFlowTemplateParams, getRoleDynamicUsers } from '@/api/flow'
 import { getTenantList } from '@/api/tenant'
-import { getModuleList, getBankOrgTree, getAssetTypeList } from '@/api/modules'
+import { getModuleList, getSubOrgList, getBankOrgPath, getAssetTypeList } from '@/api/modules'
 import { getUserList, getRoleList } from '@/api/modules'
 
 export default {
@@ -401,6 +442,11 @@ export default {
       // 租户筛选
       tenantList: [],
       filterTenantCode: '',
+      // 机构筛选（仅待办）
+      filterOrgCode: '',
+      filterOrgName: '',
+      filterOrgScope: '',
+      filterOrgPopoverVisible: false,
       // 发起流程相关
       startFlowDialogVisible: false,
       startableFlows: [],
@@ -431,6 +477,7 @@ export default {
       // 角色列表缓存（按模块code缓存）
       roleListMap: {},
       // 机构树
+      rootOrgCode: '99H999',
       orgTree: [],
       // 节点配置弹窗
       nodeConfigDialogVisible: false,
@@ -523,7 +570,7 @@ export default {
     // 当前选中流程是否属于多租户模块
     selectedFlowIsMultiTenant() {
       if (!this.startFlowForm.flowId) return false
-      const flow = this.startableFlows.find(f => f.id === this.startFlowForm.flowId)
+      const flow = this.startableFlows.find(f => (f.flowCode || f.id) === this.startFlowForm.flowId)
       if (!flow || !this.selectedFlowModuleCode) return false
       const module = this.moduleList.find(m => m.moduleCode === this.selectedFlowModuleCode)
       return module && module.multiTenant === 1
@@ -559,6 +606,7 @@ export default {
     this.loadModuleList()
     this.loadFlowList()
     this.loadTenantList()
+    this.loadOrgTree()
     this.loadPendingList()
   },
   methods: {
@@ -579,6 +627,9 @@ export default {
       this.filterFlowId = null
       this.filterTenantCode = null
       this.filterTenantCode = ''
+      this.filterOrgCode = ''
+      this.filterOrgName = ''
+      this.filterOrgScope = ''
       this.filterAssetTypeId = null
       this.filterTypeCode = ''
       this.filterNodeKey = ''
@@ -597,14 +648,14 @@ export default {
     },
 
     // 流程选择变化时
-    handleFlowChange() {
+    handleFilterFlowChange() {
       // 重置节点筛选
       this.filterNodeKey = ''
       this.flowNodeOptions = []
       // filterFlowCode 变化后，同步 filterFlowId（用于加载节点详情）
       if (this.filterFlowCode) {
         const selectedFlow = this.flowList.find(f => f.flowCode === this.filterFlowCode)
-        this.filterFlowId = selectedFlow ? selectedFlow.id : null
+        this.filterFlowId = selectedFlow ? (selectedFlow.flowCode || selectedFlow.id) : null
         if (this.filterFlowId) {
           this.loadFlowNodeOptions(this.filterFlowId)
         }
@@ -626,6 +677,28 @@ export default {
     },
     // 租户选择变化
     handleTenantChange() {
+      this.pagination.pageNum = 1
+      this.loadPendingList()
+    },
+    // 机构选择变化
+    handleFilterOrgNodeClick(data) {
+      this.filterOrgCode = data.id
+      this.filterOrgName = data.name
+      this.filterOrgPopoverVisible = false
+      if (!this.filterOrgScope) {
+        this.filterOrgScope = 'self'
+      }
+      this.pagination.pageNum = 1
+      this.loadPendingList()
+    },
+    handleOrgScopeChange() {
+      this.pagination.pageNum = 1
+      this.loadPendingList()
+    },
+    clearOrgFilter() {
+      this.filterOrgCode = ''
+      this.filterOrgName = ''
+      this.filterOrgScope = ''
       this.pagination.pageNum = 1
       this.loadPendingList()
     },
@@ -707,6 +780,8 @@ export default {
           flowCode: this.filterFlowCode || null,
           typeCode: this.filterTypeCode || null,
           nodeKey: this.filterNodeKey || null,
+          orgCode: this.filterOrgCode || null,
+          orgScope: this.filterOrgCode ? (this.filterOrgScope || null) : null,
           pageNum: this.pagination.pageNum,
           pageSize: this.pagination.pageSize
         })
@@ -766,7 +841,7 @@ export default {
           return flow.status === 1 && canStart
         })
         for (const flow of this.startableFlows) {
-          flow.needTenant = await this.checkFlowNeedTenant(flow.id)
+          flow.needTenant = await this.checkFlowNeedTenant(flow.flowCode || flow.id)
         }
       } catch (error) {
         console.error('加载流程列表失败', error)
@@ -804,16 +879,42 @@ export default {
     },
     async loadOrgTree() {
       try {
-        const res = await getBankOrgTree()
-        this.orgTree = res.data || []
+        let rootName = this.rootOrgCode
+        try {
+          const rootRes = await getBankOrgPath(this.rootOrgCode)
+          const rootPath = rootRes.data || []
+          if (rootPath.length > 0) {
+            rootName = rootPath[rootPath.length - 1].name || this.rootOrgCode
+          }
+        } catch (e) {}
+
+        this.orgTree = [{
+          id: this.rootOrgCode,
+          code: this.rootOrgCode,
+          name: rootName,
+          level: 1
+        }]
       } catch (error) {
         console.error('加载机构树失败', error)
         this.orgTree = []
       }
     },
+    async loadOrgTreeNodes(node, resolve) {
+      try {
+        if (node.level === 0) {
+          resolve(this.orgTree)
+          return
+        }
+        const res = await getSubOrgList(node.data.id)
+        resolve((res.data || []).map(item => ({ ...item, leaf: false })))
+      } catch (error) {
+        console.error('加载子机构失败', error)
+        resolve([])
+      }
+    },
     // 选择流程后加载该流程的节点配置
-    async handleFlowChange(flowId) {
-      const selectedFlow = this.startableFlows.find(f => f.id === flowId)
+    async handleStartFlowChange(flowId) {
+      const selectedFlow = this.startableFlows.find(f => (f.flowCode || f.id) === flowId)
       this.startFlowForm.needTenant = selectedFlow ? selectedFlow.needTenant : false
       if (!this.startFlowForm.needTenant) {
         this.startFlowForm.tenantCode = null
@@ -915,17 +1016,30 @@ export default {
 
               if (node.handlerType === 'user' && handlerIdsArr.length > 0) {
                 node.handlerNames = handlerIdsArr.map(id => {
-                  const user = this.currentUserList.find(u => u.id.toString() === id)
-                  return user ? user.username : id
+                  const user = this.currentUserList.find(u => {
+                    const userId = (u && u.id !== undefined && u.id !== null) ? u.id : u.userId
+                    return userId !== undefined && userId !== null && String(userId) === String(id)
+                  })
+                  return user ? user.username : String(id)
                 })
               } else if ((node.handlerType === 'role' || node.handlerType === 'role_dynamic_user') && handlerIdsArr.length > 0) {
                 const roleList = this.roleListMap[node.moduleCode] || []
                 node.handlerNames = handlerIdsArr.map(id => {
-                  const role = roleList.find(r => r.id.toString() === id.toString())
-                  return role ? role.roleName : id.toString()
+                  const role = roleList.find(r => {
+                    const roleId = (r && r.id !== undefined && r.id !== null)
+                      ? r.id
+                      : ((r && r.roleId !== undefined && r.roleId !== null) ? r.roleId : r.roleCode)
+                    return roleId !== undefined && roleId !== null && String(roleId) === String(id)
+                  })
+                  return role ? role.roleName : String(id)
                 })
                 // 判断该节点是否机构相关（任意一个角色 org_related=1）
-                const selectedRoles = roleList.filter(r => handlerIdsArr.includes(r.id.toString()))
+                const selectedRoles = roleList.filter(r => {
+                  const roleId = (r && r.id !== undefined && r.id !== null)
+                    ? r.id
+                    : ((r && r.roleId !== undefined && r.roleId !== null) ? r.roleId : r.roleCode)
+                  return roleId !== undefined && roleId !== null && handlerIdsArr.includes(String(roleId))
+                })
                 node.orgRelated = selectedRoles.some(r => r.orgRelated === true || r.orgRelated === 1)
               } else {
                 node.handlerNames = []
@@ -1039,7 +1153,10 @@ export default {
     },
     // 处理动态用户选择变化
     handleDynamicHandlerChange(handler, value) {
-      const selectedUser = this.currentUserList.find(u => u.id.toString() === value)
+      const selectedUser = this.currentUserList.find(u => {
+        const userId = (u && u.id !== undefined && u.id !== null) ? u.id : u.userId
+        return userId !== undefined && userId !== null && String(userId) === String(value)
+      })
       if (selectedUser) {
         handler.handlerName = selectedUser.username
       }
@@ -1063,6 +1180,9 @@ export default {
       }
       // 多租户审批节点：必须有 tenantCode
       if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
+        if (node.orgRelated) {
+          return (config.nodeTenantCode && config.nodeOrgId) ? 'configured' : 'pending'
+        }
         return config.nodeTenantCode ? 'configured' : 'pending'
       }
       // 机构相关审批节点：必须有 nodeOrgId
@@ -1172,7 +1292,10 @@ export default {
           this.$message.warning('请选择审批人')
           return
         }
-        const selectedUser = this.currentUserList.find(u => u.id.toString() === String(this.nodeConfigForm.nodeHandlerId))
+        const selectedUser = this.currentUserList.find(u => {
+          const userId = (u && u.id !== undefined && u.id !== null) ? u.id : u.userId
+          return userId !== undefined && userId !== null && String(userId) === String(this.nodeConfigForm.nodeHandlerId)
+        })
         // 统一存数字，el-option :value 也是数字，类型一致才能正确显示 label
         newConfigs[node.id] = {
           nodeHandlerId: Number(this.nodeConfigForm.nodeHandlerId),
@@ -1192,7 +1315,10 @@ export default {
           this.$message.warning('请选择审批人')
           return
         }
-        const selectedUser = this.roleDynamicUserList.find(u => u.id.toString() === String(this.nodeConfigForm.nodeHandlerId))
+        const selectedUser = this.roleDynamicUserList.find(u => {
+          const userId = (u && u.id !== undefined && u.id !== null) ? u.id : u.userId
+          return userId !== undefined && userId !== null && String(userId) === String(this.nodeConfigForm.nodeHandlerId)
+        })
         newConfigs[node.id] = {
           nodeHandlerId: Number(this.nodeConfigForm.nodeHandlerId),
           nodeHandlerName: selectedUser ? selectedUser.username : '',
@@ -1205,6 +1331,10 @@ export default {
       if (node.handlerType === 'role' && node.moduleCode === 'bi_wx_product') {
         if (!this.nodeConfigForm.nodeTenantCode) {
           this.$message.warning('请选择可审批租户')
+          return
+        }
+        if (node.orgRelated && !this.nodeConfigForm.nodeOrgId) {
+          this.$message.warning('请选择发起机构')
           return
         }
         newConfigs[node.id] = {
@@ -1267,6 +1397,11 @@ export default {
     },
     // 加载流程参数配置
     async loadFlowParams(flowId) {
+      if (!flowId) {
+        this.flowParams = []
+        this.flowParamValues = {}
+        return
+      }
       try {
         const res = await getFlowTemplateParams(flowId)
         if (res.data && res.data.length > 0) {
@@ -1364,7 +1499,7 @@ export default {
         const instanceTenantCode = this.selectedFlowIsMultiTenant ? this.startFlowForm.tenantCode : null
 
         await startFlow({
-          flowId: this.startFlowForm.flowId,
+          flowCode: this.startFlowForm.flowId,
           instanceName: this.startFlowForm.instanceName,
           tenantCode: instanceTenantCode,
           attachmentUrl: attachmentUrl,

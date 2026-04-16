@@ -20,6 +20,8 @@
           :data="treeData"
           node-key="id"
           :props="treeProps"
+          lazy
+          :load="loadSubOrgs"
           :highlight-current="true"
           :expand-on-click-node="false"
           :default-expanded-keys="defaultExpandedKeys"
@@ -73,10 +75,9 @@
 
 <script>
 import {
-  getBankOrgTree,
+  getSubOrgList,
   getBankOrgPath,
   getBankOrgParent,
-  getBankOrgChildren,
   getBankOrgDescendants
 } from '@/api/modules'
 
@@ -85,11 +86,12 @@ export default {
   data() {
     return {
       treeData: [],
+      rootOrgCode: '99H999',
       treeProps: {
         label: 'name',
         children: 'children'
       },
-      defaultExpandedKeys: [1],
+      defaultExpandedKeys: ['99H999'],
       expandAll: true,
       currentNode: null,
       parentNode: null,
@@ -109,8 +111,21 @@ export default {
   },
   methods: {
     async loadTree() {
-      const res = await getBankOrgTree()
-      this.treeData = res.data || []
+      let rootName = this.rootOrgCode
+      try {
+        const rootRes = await getBankOrgPath(this.rootOrgCode)
+        const rootPath = rootRes.data || []
+        if (rootPath.length > 0) {
+          rootName = rootPath[rootPath.length - 1].name || this.rootOrgCode
+        }
+      } catch (e) {}
+
+      this.treeData = [{
+        id: this.rootOrgCode,
+        code: this.rootOrgCode,
+        name: rootName,
+        level: 1
+      }]
 
       // 默认选中总行
       if (this.treeData.length > 0) {
@@ -128,13 +143,22 @@ export default {
       const [pathRes, parentRes, childrenRes, descendantsRes] = await Promise.all([
         getBankOrgPath(node.id),
         getBankOrgParent(node.id),
-        getBankOrgChildren(node.id),
+        getSubOrgList(node.id),
         getBankOrgDescendants(node.id)
       ])
       this.pathList = pathRes.data || []
       this.parentNode = parentRes.data || null
       this.childrenList = childrenRes.data || []
       this.descendantsList = descendantsRes.data || []
+    },
+    async loadSubOrgs(node, resolve) {
+      if (node.level === 0) {
+        resolve(this.treeData)
+        return
+      }
+      const res = await getSubOrgList(node.data.id)
+      const list = (res.data || []).map(item => ({ ...item, leaf: false }))
+      resolve(list)
     },
     handleExpandSwitch(val) {
       const tree = this.$refs.orgTree

@@ -77,14 +77,14 @@ export default {
     viewDetail(row) {
       this.$router.push({
         path: '/flow/definition/detail',
-        query: { id: row.id }
+        query: { id: row.flowCode || row.id }
       })
     },
 
     editFlow(row) {
       this.$router.push({
         path: '/flow/design',
-        query: { id: row.id }
+        query: { id: row.flowCode || row.id }
       })
     },
 
@@ -94,7 +94,7 @@ export default {
         customClass: 'modern-confirm'
       }).then(async () => {
         try {
-          await deleteFlowDefinition(row.id)
+          await deleteFlowDefinition(row.flowCode || row.id)
           this.$message.success('删除成功')
           this.loadFlowList()
         } catch (error) {

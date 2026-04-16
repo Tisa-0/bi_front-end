@@ -41,7 +41,6 @@
         class="modern-table"
         stripe
       >
-        <el-table-column prop="id" label="ID" width="80"></el-table-column>
         <el-table-column prop="roleName" label="角色名称" min-width="120"></el-table-column>
         <el-table-column prop="roleCode" label="角色编码" min-width="120"></el-table-column>
         <el-table-column prop="description" label="描述" min-width="150"></el-table-column>
@@ -130,7 +129,7 @@
         :data="menuTreeData"
         :props="menuProps"
         show-checkbox
-        node-key="id"
+        node-key="menuId"
         :default-checked-keys="selectedMenuIds"
         ref="menuTree"
         class="menu-tree"
@@ -297,7 +296,6 @@ export default {
       dialogTitle: '新增角色',
       submitLoading: false,
       form: {
-        id: null,
         roleName: '',
         roleCode: '',
         description: '',
@@ -519,7 +517,7 @@ export default {
       this.dialogTitle = '新增角色'
       // 使用搜索表单中选择的模块，而不是全局当前模块
       const moduleCode = this.searchForm.moduleCode || this.currentModule
-      const formData = { id: null, roleName: '', roleCode: '', description: '', moduleCode: moduleCode, orgRelated: false }
+      const formData = { roleName: '', roleCode: '', description: '', moduleCode: moduleCode, orgRelated: false }
       // 多租户模块需要设置租户ID
       if (this.isMultiTenantModule) {
         formData.tenantCode = this.selectedTenantCode
@@ -561,14 +559,14 @@ export default {
         type: 'warning',
         customClass: 'modern-confirm'
       }).then(() => {
-        deleteRole(row.id).then(() => {
+        deleteRole(row.roleCode).then(() => {
           this.$message.success('删除成功')
           this.loadData()
         })
       }).catch(() => {})
     },
     handleBindMenu(row) {
-      this.currentRoleId = row.id
+      this.currentRoleId = row.roleCode
       // 使用搜索表单中的模块编码，确保显示对应模块的菜单
       const moduleCode = this.searchForm.moduleCode || this.currentModule
       // 多租户模块使用当前选择的租户ID
@@ -576,7 +574,7 @@ export default {
       getMenuList({ moduleCode: moduleCode }).then(res => {
         this.menuTreeData = this.buildTree(res.data || [])
       })
-      getRoleMenus(row.id, moduleCode, tenantCode).then(res => {
+      getRoleMenus(row.roleCode, moduleCode, tenantCode).then(res => {
         this.selectedMenuIds = res.data || []
       })
       this.menuDialogVisible = true
@@ -596,13 +594,13 @@ export default {
       })
     },
     handleBindApi(row) {
-      this.currentRoleId = row.id
+      this.currentRoleId = row.roleCode
       // 使用搜索表单中的模块编码，确保显示对应模块的接口
       const moduleCode = this.searchForm.moduleCode || this.currentModule
       getApiList({ moduleCode: moduleCode }).then(res => {
         this.allApis = res.data.records || []
       })
-      getRoleApis(row.id, moduleCode).then(res => {
+      getRoleApis(row.roleCode, moduleCode).then(res => {
         this.selectedApiIds = res.data || []
       })
       this.apiDialogVisible = true
@@ -619,34 +617,39 @@ export default {
     },
     // ============ 角色成员维护方法 ============
     handleBindUser(row) {
-      this.currentRoleId = row.id
+      this.currentRoleId = row.roleCode
       // 使用局部变量存储模块编码，避免触发 watch
       const moduleCode = this.searchForm.moduleCode || this.$store.getters.currentModule
       // 多租户模块使用当前选择的租户ID
       const tenantCode = this.isMultiTenantModule ? this.selectedTenantCode : null
-      // 直接调用 API，使用局部变量
-      getRoleUserList(row.id, moduleCode, tenantCode).then(res => {
-        this.selectedUserList = res.data || []
-      })
-      getOptionalUsers(row.id, {
-        keyword: this.optionalSearchForm.keyword,
-        status: this.optionalSearchForm.status,
-        pageNum: this.optionalPagination.pageNum,
-        pageSize: this.optionalPagination.pageSize
-      }, tenantCode).then(res => {
-        this.optionalUserList = res.data || []
-        this.optionalPagination.total = res.data?.length || 0
-      })
-      // 保存当前选择的模块和租户，用于后续操作
       this._currentModuleForUser = moduleCode
       this._currentTenantCodeForUser = tenantCode
       this.userDialogVisible = true
+      this.refreshRoleUserLists()
+    },
+    refreshRoleUserLists() {
+      const moduleCode = this._currentModuleForUser || this.currentModule
+      const tenantCode = this._currentTenantCodeForUser
+      return Promise.all([
+        getRoleUserList(this.currentRoleId, moduleCode, tenantCode),
+        getOptionalUsers(this.currentRoleId, {
+          keyword: this.optionalSearchForm.keyword,
+          status: this.optionalSearchForm.status,
+          pageNum: this.optionalPagination.pageNum,
+          pageSize: this.optionalPagination.pageSize
+        }, tenantCode)
+      ]).then(([selectedRes, optionalRes]) => {
+        this.selectedUserList = selectedRes.data || []
+        this.setFilteredOptionalUsers(optionalRes.data || [])
+      })
     },
     loadRoleUsers() {
       const moduleCode = this._currentModuleForUser || this.currentModule
       const tenantCode = this._currentTenantCodeForUser
       getRoleUserList(this.currentRoleId, moduleCode, tenantCode).then(res => {
         this.selectedUserList = res.data || []
+        this.optionalUserList = this.filterSelectedUsers(this.optionalUserList)
+        this.optionalPagination.total = this.optionalUserList.length
       })
     },
     loadOptionalUsers() {
@@ -658,9 +661,16 @@ export default {
         pageNum: this.optionalPagination.pageNum,
         pageSize: this.optionalPagination.pageSize
       }, tenantCode).then(res => {
-        this.optionalUserList = res.data || []
-        this.optionalPagination.total = res.data?.length || 0
+        this.setFilteredOptionalUsers(res.data || [])
       })
+    },
+    filterSelectedUsers(users) {
+      const selectedIds = new Set((this.selectedUserList || []).map(user => String(user.id)))
+      return (users || []).filter(user => !selectedIds.has(String(user.id)))
+    },
+    setFilteredOptionalUsers(users) {
+      this.optionalUserList = this.filterSelectedUsers(users)
+      this.optionalPagination.total = this.optionalUserList.length
     },
     handleOptionalSelectionChange(val) {
       this.selectedOptionalUsers = val
@@ -682,14 +692,13 @@ export default {
       const moduleCode = this._currentModuleForUser || this.currentModule
       const tenantCode = this._currentTenantCodeForUser
       bindRoleUsersBatch({
-        roleId: this.currentRoleId,
+        roleCode: this.currentRoleId,
         userIds: userIds,
         moduleCode: moduleCode
       }, tenantCode).then(res => {
         this.$message.success(res.data.message)
         this.selectedOptionalUsers = []
-        this.loadRoleUsers()
-        this.loadOptionalUsers()
+        this.refreshRoleUserLists()
       })
     },
     handleUnbindSingleUser(row) {
@@ -702,13 +711,12 @@ export default {
         customClass: 'modern-confirm'
       }).then(() => {
         unbindRoleUsers({
-          roleId: this.currentRoleId,
+          roleCode: this.currentRoleId,
           userIds: [row.id],
           moduleCode: moduleCode
         }, tenantCode).then(res => {
           this.$message.success(res.data.message)
-          this.loadRoleUsers()
-          this.loadOptionalUsers()
+          this.refreshRoleUserLists()
         })
       }).catch(() => {})
     },
@@ -724,14 +732,13 @@ export default {
       }).then(() => {
         const userIds = this.selectedSelectedUsers.map(u => u.id)
         unbindRoleUsers({
-          roleId: this.currentRoleId,
+          roleCode: this.currentRoleId,
           userIds: userIds,
           moduleCode: moduleCode
         }, tenantCode).then(res => {
           this.$message.success(res.data.message)
           this.selectedSelectedUsers = []
-          this.loadRoleUsers()
-          this.loadOptionalUsers()
+          this.refreshRoleUserLists()
         })
       }).catch(() => {})
     },
@@ -746,8 +753,7 @@ export default {
       }).then(() => {
         clearRoleUsers(this.currentRoleId, moduleCode, tenantCode).then(() => {
           this.$message.success('已清空所有成员')
-          this.loadRoleUsers()
-          this.loadOptionalUsers()
+          this.refreshRoleUserLists()
         })
       }).catch(() => {})
     },
@@ -767,13 +773,13 @@ export default {
       const map = {}
       const result = []
       data.forEach(item => {
-        map[item.id] = { ...item, children: [] }
+        map[item.menuId] = { ...item, children: [] }
       })
       data.forEach(item => {
-        if (item.parentId === 0) {
-          result.push(map[item.id])
+        if (!item.parentId || item.parentId === '0') {
+          result.push(map[item.menuId])
         } else if (map[item.parentId]) {
-          map[item.parentId].children.push(map[item.id])
+          map[item.parentId].children.push(map[item.menuId])
         }
       })
       return result

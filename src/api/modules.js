@@ -105,23 +105,23 @@ export function getMenuTreeOptions(params) {
   })
 }
 
-export function deleteMenu(id) {
+export function deleteMenu(menuId) {
   return request({
-    url: `/menu/${id}`,
+    url: `/menu/${menuId}`,
     method: 'delete'
   })
 }
 
-export function deleteMenuCascade(id) {
+export function deleteMenuCascade(menuId) {
   return request({
-    url: `/menu/cascade/${id}`,
+    url: `/menu/cascade/${menuId}`,
     method: 'delete'
   })
 }
 
-export function updateMenuStatus(id, status) {
+export function updateMenuStatus(menuId, status) {
   return request({
-    url: `/menu/status/${id}`,
+    url: `/menu/status/${menuId}`,
     method: 'put',
     params: { status }
   })
@@ -144,18 +144,18 @@ export function updateMenuAllTenants(data, tenantCodes) {
   })
 }
 
-export function deleteMenuAllTenants(id, tenantCodes) {
+export function deleteMenuAllTenants(menuId, tenantCodes) {
   return request({
-    url: `/menu/batch/tenants/${id}`,
+    url: `/menu/batch/tenants/${menuId}`,
     method: 'delete',
     params: { tenantCodes: tenantCodes.join(',') }
   })
 }
 
 // 仅修改当前租户的菜单状态
-export function updateMenuStatusCurrentTenant(id, status, tenantCode) {
+export function updateMenuStatusCurrentTenant(menuId, status, tenantCode) {
   return request({
-    url: `/menu/status/${id}`,
+    url: `/menu/status/${menuId}`,
     method: 'put',
     params: { status, tenantCode }
   })
@@ -212,9 +212,9 @@ export function updateProductCustomMenu(menu, operateTenantCode) {
 /**
  * 删除产品智能定制菜单（全局记录+所有租户状态记录）
  */
-export function deleteProductCustomMenu(id) {
+export function deleteProductCustomMenu(menuId) {
   return request({
-    url: `/menu/delete-product-custom/${id}`,
+    url: `/menu/delete-product-custom/${menuId}`,
     method: 'delete'
   })
 }
@@ -376,8 +376,8 @@ export function unbindRoleUsers(data, tenantCode) {
 
 export function clearRoleUsers(roleId, moduleCode, tenantCode) {
   return request({
-    url: `/role/user/clear/${roleId}`,
-    method: 'post',
+    url: `/role/${roleId}/users/clear`,
+    method: 'delete',
     params: { moduleCode, tenantCode }
   })
 }
@@ -554,6 +554,13 @@ export function unbindAllUserAssets(params) {
 export function getBankOrgTree() {
   return request({
     url: '/bank-org/tree',
+    method: 'get'
+  })
+}
+
+export function getSubOrgList(orgcod) {
+  return request({
+    url: `/bank-org/getsuborglist/${orgcod}`,
     method: 'get'
   })
 }

@@ -13,14 +13,14 @@
                     </el-select>
                     <el-select v-model="filterTypeCode" placeholder="选择资产类型" clearable style="width: 150px; margin-right: 10px;"
                         :loading="assetTypeLoading" @change="handleAssetTypeChange">
-                        <el-option v-for="t in assetTypeList" :key="t.id" :label="t.typeName" :value="t.typeCode"></el-option>
+                        <el-option v-for="t in assetTypeList" :key="t.typeCode" :label="t.typeName" :value="t.typeCode"></el-option>
                     </el-select>
                     <el-select v-model="filterFlowCode" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
                         @change="handleFlowChange">
-                        <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.flowCode"></el-option>
+                        <el-option v-for="flow in flowList" :key="flow.flowCode || flow.id" :label="flow.flowName" :value="flow.flowCode"></el-option>
                     </el-select>
                     <el-select v-model="filterNodeKey" placeholder="选择审批节点" clearable style="width: 150px; margin-right: 10px;"
-                        :loading="flowNodeLoading" :disabled="!filterFlowId" @change="handleNodeChange">
+                        :loading="flowNodeLoading" :disabled="!filterFlowCode" @change="handleNodeChange">
                         <el-option v-for="node in flowNodeOptions" :key="node.nodeKey" :label="node.nodeName" :value="node.nodeKey"></el-option>
                     </el-select>
                     <el-select v-model="filterTenantCode" placeholder="选择租户" clearable style="width: 150px; margin-right: 10px;"
@@ -199,7 +199,6 @@ export default {
             assetTypeLoading: false,
             flowList: [],
             filterFlowCode: '',
-            filterFlowId: null,
             flowNodeOptions: [],
             filterNodeKey: '',
             flowNodeLoading: false,
@@ -296,7 +295,6 @@ export default {
 
         handleModuleChange() {
             this.filterFlowCode = ''
-            this.filterFlowId = null
             this.filterTenantCode = ''
             this.filterAssetTypeId = null
             this.filterTypeCode = ''
@@ -314,22 +312,16 @@ export default {
             this.filterNodeKey = ''
             this.flowNodeOptions = []
             if (this.filterFlowCode) {
-                const selectedFlow = this.flowList.find(f => f.flowCode === this.filterFlowCode)
-                this.filterFlowId = selectedFlow ? selectedFlow.id : null
-                if (this.filterFlowId) {
-                    this.loadFlowNodeOptions(this.filterFlowId)
-                }
-            } else {
-                this.filterFlowId = null
+                this.loadFlowNodeOptions(this.filterFlowCode)
             }
             this.pagination.pageNum = 1
             this.loadData()
         },
 
-        async loadFlowNodeOptions(flowId) {
+        async loadFlowNodeOptions(flowCode) {
             this.flowNodeLoading = true
             try {
-                const res = await getFlowDefinitionDetail(flowId)
+                const res = await getFlowDefinitionDetail(flowCode)
                 const flowData = res.data || res
                 if (flowData && flowData.nodes && flowData.nodes.length > 0) {
                     this.flowNodeOptions = flowData.nodes.filter(node => node.nodeType === 'approve')
@@ -421,7 +413,7 @@ export default {
         },
 
         approve(row, action) {
-            this.approveForm.taskId = row.id
+            this.approveForm.taskId = row.taskId
             this.approveForm.action = action
             this.approveForm.comment = ''
             this.approveForm.instanceId = row.instanceId
@@ -435,9 +427,9 @@ export default {
 
         async checkExecuteModules(row) {
             try {
-                const flowId = row.flowId
-                if (flowId) {
-                    const res = await getFlowDefinitionDetail(flowId)
+                const flowCode = row.flowCode
+                if (flowCode) {
+                    const res = await getFlowDefinitionDetail(flowCode)
                     if (res.data && res.data.flowJson) {
                         const flowData = typeof res.data.flowJson === 'string'
                             ? JSON.parse(res.data.flowJson)
@@ -483,7 +475,7 @@ export default {
         },
 
         handleResetTask(row) {
-            this.resetForm.taskId = row.id
+            this.resetForm.taskId = row.taskId
             this.resetForm.reason = ''
             this.resetDialogVisible = true
         },

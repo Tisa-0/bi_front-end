@@ -14,7 +14,7 @@
           </el-select>
           <el-select v-model="filterTypeCode" placeholder="选择资产类型" clearable style="width: 150px; margin-right: 10px;"
             :loading="assetTypeLoading" @change="handleAssetTypeChange">
-            <el-option v-for="t in assetTypeList" :key="t.id" :label="t.typeName" :value="t.typeCode"></el-option>
+            <el-option v-for="t in assetTypeList" :key="t.typeCode" :label="t.typeName" :value="t.typeCode"></el-option>
           </el-select>
           <el-select v-model="filterFlowCode" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
             @change="handleFlowChange">
@@ -313,7 +313,7 @@ export default {
     viewDetail(row) {
       this.$router.push({
         path: '/flow/instance/detail',
-        query: { instanceId: row.id }
+        query: { instanceId: row.instanceId }
       })
     },
 
@@ -324,7 +324,7 @@ export default {
       }).then(async () => {
         try {
           const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
-          await apiCancelFlow(row.id, userId)
+          await apiCancelFlow(row.instanceId, userId)
           this.$message.success('流程撤销成功')
           this.loadMyInitiated()
         } catch (error) {
@@ -345,7 +345,7 @@ export default {
       }).then(async () => {
         try {
           const userId = this.$store.getters.userInfo?.id || this.$store.getters.userInfo?.userId || 1
-          const res = await triggerNotify(row.id, userId)
+          const res = await triggerNotify(row.instanceId, userId)
           if (res.code === 200) {
             this.$message.success(res.data || '通知发送成功')
           } else {

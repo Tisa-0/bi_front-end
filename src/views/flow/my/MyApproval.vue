@@ -14,15 +14,47 @@
                     </el-select>
                     <el-select v-model="filterTypeCode" placeholder="选择资产类型" clearable style="width: 150px; margin-right: 10px;"
                         :loading="assetTypeLoading" @change="handleAssetTypeChange">
-                        <el-option v-for="t in assetTypeList" :key="t.id" :label="t.typeName" :value="t.typeCode"></el-option>
+                        <el-option v-for="t in assetTypeList" :key="t.typeCode" :label="t.typeName" :value="t.typeCode"></el-option>
                     </el-select>
                     <el-select v-model="filterFlowCode" placeholder="选择流程" clearable style="width: 180px; margin-right: 10px;"
                         @change="handleFlowChange">
-                        <el-option v-for="flow in flowList" :key="flow.id" :label="flow.flowName" :value="flow.flowCode"></el-option>
+                        <el-option v-for="flow in flowList" :key="flow.flowCode || flow.id" :label="flow.flowName" :value="flow.flowCode"></el-option>
                     </el-select>
                     <el-select v-model="filterNodeKey" placeholder="选择审批节点" clearable style="width: 150px; margin-right: 10px;"
-                        :loading="flowNodeLoading" :disabled="!filterFlowId" @change="loadMyApproval">
+                        :loading="flowNodeLoading" :disabled="!filterFlowCode" @change="loadMyApproval">
                         <el-option v-for="node in flowNodeOptions" :key="node.nodeKey" :label="node.nodeName" :value="node.nodeKey"></el-option>
+                    </el-select>
+                    <el-popover
+                        placement="bottom-start"
+                        :width="400"
+                        trigger="click"
+                        v-model="filterOrgPopoverVisible">
+                        <div style="max-height: 300px; overflow-y: auto;">
+                            <el-tree
+                                :data="orgTree"
+                                node-key="id"
+                                lazy
+                                :load="loadOrgTreeNodes"
+                                :props="{ label: 'name', children: 'children' }"
+                                :expand-on-click-node="false"
+                                :default-expanded-keys="[rootOrgCode]"
+                                @node-click="handleFilterOrgNodeClick">
+                            </el-tree>
+                        </div>
+                        <el-input
+                            slot="reference"
+                            v-model="filterOrgName"
+                            placeholder="选择机构"
+                            clearable
+                            style="width: 180px; margin-right: 10px;"
+                            @clear="clearOrgFilter">
+                        </el-input>
+                    </el-popover>
+                    <el-select v-model="filterOrgScope" placeholder="机构范围" clearable style="width: 130px; margin-right: 10px;"
+                        :disabled="!filterOrgCode" @change="handleOrgScopeChange">
+                        <el-option label="本级" value="self"></el-option>
+                        <el-option label="下一级" value="next"></el-option>
+                        <el-option label="下辖" value="all"></el-option>
                     </el-select>
                     <!-- 多租户模块显示租户选择器 -->
                     <el-select v-model="filterTenantCode" placeholder="选择租户" clearable style="width: 150px;"
@@ -71,6 +103,12 @@
                 <el-table-column prop="instanceName" label="实例名称" min-width="150"></el-table-column>
                 <el-table-column prop="nodeName" label="审批节点" width="120"></el-table-column>
                 <el-table-column prop="applicantName" label="申请人" width="100"></el-table-column>
+                <el-table-column label="发起机构" min-width="140">
+                    <template slot-scope="scope">
+                        <span v-if="scope.row.sourceOrgId">{{ scope.row.sourceOrgName || scope.row.sourceOrgId }}</span>
+                        <span v-else>-</span>
+                    </template>
+                </el-table-column>
                 <el-table-column prop="tenantName" label="审批节点租户" width="130" v-if="showTenantColumn">
                     <template slot-scope="scope">{{ scope.row.tenantName || '-' }}</template>
                 </el-table-column> 
@@ -196,7 +234,7 @@
 
 <script>
 import { queryFlow, approveFlow as apiApproveFlow, listFlowDefinition, resetTaskStatus, getFlowDefinitionDetail } from '@/api/flow'
-import { getModuleList, getAssetTypeList } from '@/api/modules'
+import { getModuleList, getAssetTypeList, getSubOrgList, getBankOrgPath } from '@/api/modules'
 import { getTenantList } from '@/api/tenant'
 
 export default {
@@ -220,10 +258,9 @@ export default {
             filterAssetTypeId: null,
             filterTypeCode: '',
             assetTypeLoading: false,
-            // 流程筛选（flowCode 用于 API 查询，flowId 仅用于加载节点详情）
+        // 流程筛选
             flowList: [],
             filterFlowCode: '',
-            filterFlowId: null,
             // 审批节点筛选
             flowNodeOptions: [],
             filterNodeKey: '',
@@ -231,6 +268,13 @@ export default {
             // 租户筛选
             tenantList: [],
             filterTenantCode: '',
+            // 机构筛选
+            rootOrgCode: '99H999',
+            orgTree: [],
+            filterOrgCode: '',
+            filterOrgName: '',
+            filterOrgScope: '',
+            filterOrgPopoverVisible: false,
             dialogVisible: false,
             submitLoading: false,
             approveForm: {
@@ -278,6 +322,7 @@ export default {
         this.loadModuleList()
         this.loadFlowList()
         this.loadTenantList()
+        this.loadOrgTree()
         this.loadMyApproval()
     },
     methods: {
@@ -322,9 +367,11 @@ export default {
         handleModuleChange() {
             // 重置流程、节点、租户和资产类型筛选
             this.filterFlowCode = ''
-            this.filterFlowId = null
             this.filterTenantCode = null
             this.filterTenantCode = ''
+            this.filterOrgCode = ''
+            this.filterOrgName = ''
+            this.filterOrgScope = ''
             this.filterAssetTypeId = null
             this.filterTypeCode = ''
             this.filterNodeKey = ''
@@ -347,24 +394,17 @@ export default {
             // 重置节点筛选
             this.filterNodeKey = ''
             this.flowNodeOptions = []
-            // filterFlowCode 变化后，同步 filterFlowId（用于加载节点详情）
             if (this.filterFlowCode) {
-                const selectedFlow = this.flowList.find(f => f.flowCode === this.filterFlowCode)
-                this.filterFlowId = selectedFlow ? selectedFlow.id : null
-                if (this.filterFlowId) {
-                    this.loadFlowNodeOptions(this.filterFlowId)
-                }
-            } else {
-                this.filterFlowId = null
+                this.loadFlowNodeOptions(this.filterFlowCode)
             }
             this.loadMyApproval()
         },
 
         // 加载流程的审批节点列表
-        async loadFlowNodeOptions(flowId) {
+        async loadFlowNodeOptions(flowCode) {
             this.flowNodeLoading = true
             try {
-        const res = await getFlowDefinitionDetail(flowId)
+        const res = await getFlowDefinitionDetail(flowCode)
         const flowData = res.data || res
         if (flowData && flowData.nodes && flowData.nodes.length > 0) {
           this.flowNodeOptions = flowData.nodes.filter(node => node.nodeType === 'approve')
@@ -401,6 +441,62 @@ export default {
         handleTenantChange() {
             this.pagination.pageNum = 1
             this.loadMyApproval()
+        },
+        handleFilterOrgNodeClick(data) {
+            this.filterOrgCode = data.id
+            this.filterOrgName = data.name
+            this.filterOrgPopoverVisible = false
+            if (!this.filterOrgScope) {
+                this.filterOrgScope = 'self'
+            }
+            this.pagination.pageNum = 1
+            this.loadMyApproval()
+        },
+        handleOrgScopeChange() {
+            this.pagination.pageNum = 1
+            this.loadMyApproval()
+        },
+        clearOrgFilter() {
+            this.filterOrgCode = ''
+            this.filterOrgName = ''
+            this.filterOrgScope = ''
+            this.pagination.pageNum = 1
+            this.loadMyApproval()
+        },
+        async loadOrgTree() {
+            try {
+                let rootName = this.rootOrgCode
+                try {
+                    const rootRes = await getBankOrgPath(this.rootOrgCode)
+                    const rootPath = rootRes.data || []
+                    if (rootPath.length > 0) {
+                        rootName = rootPath[rootPath.length - 1].name || this.rootOrgCode
+                    }
+                } catch (e) {}
+
+                this.orgTree = [{
+                    id: this.rootOrgCode,
+                    code: this.rootOrgCode,
+                    name: rootName,
+                    level: 1
+                }]
+            } catch (error) {
+                console.error('加载机构树失败', error)
+                this.orgTree = []
+            }
+        },
+        async loadOrgTreeNodes(node, resolve) {
+            try {
+                if (node.level === 0) {
+                    resolve(this.orgTree)
+                    return
+                }
+                const res = await getSubOrgList(node.data.id)
+                resolve((res.data || []).map(item => ({ ...item, leaf: false })))
+            } catch (error) {
+                console.error('加载子机构失败', error)
+                resolve([])
+            }
         },
         // 分页大小变化
         handleSizeChange(val) {
@@ -439,6 +535,8 @@ export default {
                     flowCode: this.filterFlowCode || null,
                     typeCode: this.filterTypeCode || null,
                     nodeKey: this.filterNodeKey || null,
+                    orgCode: this.filterOrgCode || null,
+                    orgScope: this.filterOrgCode ? (this.filterOrgScope || null) : null,
                     pageNum: this.pagination.pageNum,
                     pageSize: this.pagination.pageSize
                 })
@@ -463,7 +561,7 @@ export default {
         },
 
         approve(row, action) {
-            this.approveForm.taskId = row.id
+            this.approveForm.taskId = row.taskId
             this.approveForm.action = action
             this.approveForm.comment = ''
             this.approveForm.instanceId = row.instanceId
@@ -481,10 +579,9 @@ export default {
         // 【新增】检查审批节点是否配置了业务执行模块
         async checkExecuteModules(row) {
             try {
-                // 从行数据中获取流程信息（如果API返回了flowId）
-                const flowId = row.flowId
-                if (flowId) {
-                    const res = await getFlowDefinitionDetail(flowId)
+                const flowCode = row.flowCode
+                if (flowCode) {
+                    const res = await getFlowDefinitionDetail(flowCode)
                     if (res.data && res.data.flowJson) {
                         const flowData = typeof res.data.flowJson === 'string' 
                             ? JSON.parse(res.data.flowJson) 
@@ -534,7 +631,7 @@ export default {
 
         // 【新增】打开重新审批弹窗
         handleResetTask(row) {
-            this.resetForm.taskId = row.id
+            this.resetForm.taskId = row.taskId
             this.resetForm.reason = ''
             this.resetDialogVisible = true
         },

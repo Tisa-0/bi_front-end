@@ -56,12 +56,12 @@ export function deleteFlowDefinition(id) {
 /**
  * 检查流程编码是否已存在
  * @param {string} flowCode 流程编码
- * @param {number|null} excludeId 排除的流程ID（编辑时传入，保存时可不传）
+ * @param {string|null} excludeFlowCode 排除的流程编码（编辑时传入，保存时可不传）
  */
-export function checkFlowCode(flowCode, excludeId) {
+export function checkFlowCode(flowCode, excludeFlowCode) {
   const params = { flowCode };
-  if (excludeId != null) {
-    params.excludeId = excludeId;
+  if (excludeFlowCode != null) {
+    params.excludeFlowCode = excludeFlowCode;
   }
   return request({
     url: '/flow/definition/checkCode',

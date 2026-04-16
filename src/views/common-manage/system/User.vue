@@ -27,6 +27,7 @@
             <!-- 表格 -->
             <el-table :data="tableData" v-loading="tableLoading" class="modern-table" stripe>
                 <el-table-column prop="id" label="ID" width="80"></el-table-column>
+                <el-table-column prop="staffId" label="职工ID" min-width="120"></el-table-column>
                 <el-table-column prop="username" label="用户名" min-width="120"></el-table-column>
                 <el-table-column prop="status" label="状态" width="100">
                     <template slot-scope="scope">
@@ -68,6 +69,12 @@
         <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="500px" class="modern-dialog"
             :close-on-click-modal="false" @closed="handleDialogClosed">
             <el-form :model="form" :rules="rules" ref="form" label-width="80px" class="modern-form">
+                <el-form-item label="用户ID" prop="id">
+                    <el-input v-model.number="form.id" placeholder="请输入用户ID" :disabled="dialogType === 'edit'"></el-input>
+                </el-form-item>
+                <el-form-item label="职工ID" prop="staffId">
+                    <el-input v-model="form.staffId" placeholder="请输入职工ID"></el-input>
+                </el-form-item>
                 <el-form-item label="用户名" prop="username">
                     <el-input v-model="form.username" placeholder="请输入用户名"></el-input>
                 </el-form-item>
@@ -118,7 +125,7 @@
                 已选择 <span class="count">{{ selectedRoles.length }}</span> 个角色
             </div>
             <el-checkbox-group v-model="selectedRoles" class="role-checkbox-group">
-                <el-checkbox v-for="role in roleDialogRoles" :key="role.id" :label="role.id" class="role-checkbox">
+                <el-checkbox v-for="role in roleDialogRoles" :key="role.roleCode" :label="role.roleCode" class="role-checkbox">
                     {{ role.roleName }}
                 </el-checkbox>
             </el-checkbox-group>
@@ -241,7 +248,8 @@
                 </el-form-item>
                 <el-form-item label="授权机构">
                     <el-tree ref="orgSelectTree" :data="orgTreeData" node-key="id" :props="orgTreeProps"
-                        :highlight-current="true" :expand-on-click-node="false" :default-expand-all="true"
+                        lazy :load="loadSubOrgTree"
+                        :highlight-current="true" :expand-on-click-node="false" :default-expanded-keys="[rootOrgCode]"
                         @node-click="handleOrgNodeClick" class="org-select-tree">
                         <span slot-scope="{ data }" class="tree-node">
                             <span>{{ data.name }}</span>
@@ -278,7 +286,8 @@ import {
     getTenantList,
     getUserOrgAuth,
     bindUserOrgAuth,
-    getBankOrgTree,
+    getBankOrgPath,
+    getSubOrgList,
     getModuleListEnabled,
     getAssetTypeList
 } from '@/api/modules'
@@ -301,11 +310,22 @@ export default {
             submitLoading: false,
             form: {
                 id: null,
+                staffId: '',
                 username: '',
                 password: '',
                 status: 1
             },
             rules: {
+                id: [{
+                    required: true,
+                    message: '请输入用户ID',
+                    trigger: 'blur'
+                }],
+                staffId: [{
+                    required: true,
+                    message: '请输入职工ID',
+                    trigger: 'blur'
+                }],
                 username: [{
                     required: true,
                     message: '请输入用户名',
@@ -364,6 +384,7 @@ export default {
             orgDialogTenantCode: null,
             orgDialogTenantList: [],
             orgDialogModules: [],
+            rootOrgCode: '99H999',
             orgTreeData: [],
             orgTreeProps: { label: 'name', children: 'children' },
             selectedOrgNode: null
@@ -503,7 +524,7 @@ export default {
         handleAdd() {
             this.dialogType = 'add'
             this.dialogTitle = '新增用户'
-            this.form = { id: null, username: '', password: '', status: 1 }
+            this.form = { id: null, staffId: '', username: '', password: '', status: 1 }
             this.dialogVisible = true
         },
         handleEdit(row) {
@@ -571,7 +592,7 @@ export default {
             }
             this.roleLoading = true
             const data = {
-                roleIds: this.selectedRoles,
+                roleCodes: this.selectedRoles,
                 moduleCode: this.roleDialogModuleCode
             }
             if (this.roleDialogNeedSelectTenant && this.roleDialogTenantCode) {
@@ -625,8 +646,34 @@ export default {
             }))
         },
         async loadOrgTree() {
-            const res = await getBankOrgTree()
-            this.orgTreeData = res.data || []
+            let rootName = this.rootOrgCode
+            try {
+                const rootRes = await getBankOrgPath(this.rootOrgCode)
+                const rootPath = rootRes.data || []
+                if (rootPath.length > 0) {
+                    rootName = rootPath[rootPath.length - 1].name || this.rootOrgCode
+                }
+            } catch (e) {}
+
+            this.orgTreeData = [{
+                id: this.rootOrgCode,
+                code: this.rootOrgCode,
+                name: rootName,
+                level: 1
+            }]
+        },
+        async loadSubOrgTree(node, resolve) {
+            try {
+                if (node.level === 0) {
+                    resolve(this.orgTreeData)
+                    return
+                }
+                const res = await getSubOrgList(node.data.id)
+                resolve((res.data || []).map(item => ({ ...item, leaf: false })))
+            } catch (e) {
+                console.error('加载子机构失败', e)
+                resolve([])
+            }
         },
         async handleOrgModuleChange() {
             this.selectedOrgNode = null
