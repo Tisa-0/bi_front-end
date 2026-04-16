@@ -276,20 +276,6 @@
     <!-- 流程属性配置弹窗 -->
     <el-dialog title="流程属性" :visible.sync="flowAttrDialogVisible" width="520px" :close-on-click-modal="false">
       <el-form :model="flowAttrForm" label-width="120px" class="flow-attr-form">
-        <el-form-item label="流程所属模块">
-          <el-select v-model="flowAttrForm.moduleCode" placeholder="选择所属模块" style="width: 100%;" @change="onFlowModuleChange">
-            <el-option v-for="mod in moduleList" :key="mod.moduleCode" :label="mod.moduleName"
-              :value="mod.moduleCode"></el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="流程所属资产">
-          <el-select v-model="flowAttrForm.assetTypeId" placeholder="请先选择模块" style="width: 100%;" clearable :loading="assetTypeLoading">
-            <el-option v-for="t in assetTypeList" :key="t.typeCode" :label="t.typeName" :value="t.typeCode"></el-option>
-          </el-select>
-          <div style="color: #909399; font-size: 12px; margin-top: 4px;">
-            关联资源类型后可对资产进行流程审批
-          </div>
-        </el-form-item>
         <el-form-item label="允许主动发起">
           <el-checkbox v-model="flowAttrForm.canInitiate" :true-label="1" :false-label="0">
             允许主动发起
@@ -385,7 +371,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { listFlowDefinition, saveFlowDefinition, updateFlowDefinition, getFlowDefinitionDetail, getFlowTemplateParams, saveFlowTemplateParams, checkFlowCode } from '@/api/flow'
 import { getUserList } from '@/api'
-import { getModuleList, getRoleList, getAssetTypeList } from '@/api/modules'
+import { getModuleList, getRoleList } from '@/api/modules'
 
 export default {
   name: 'FlowDesign',
@@ -393,20 +379,14 @@ export default {
     return {
       flowName: '',
       flowCode: '', // 流程编码（新增时可编辑，编辑时只读）
-      flowModuleCode: '', // 流程所属模块
-      assetTypeId: null,  // 流程所属资产类型ID
       canInitiate: 1, // 是否允许主动发起（1允许，0不需要）
       needAttachment: 0, // 是否需要上传凭证（1需要，0不需要）
       // 流程属性弹窗
       flowAttrDialogVisible: false,
       flowAttrForm: {
-        moduleCode: '',
-        assetTypeId: null,
         canInitiate: 1,
         needAttachment: 0
       },
-      assetTypeList: [],     // 资产类型列表
-      assetTypeLoading: false,
       roleList: [],
       userList: [],
       moduleList: [], // 模块列表
@@ -463,8 +443,6 @@ export default {
         // 填充基本信息
         this.flowName = flow.flowName
         this.flowCode = flow.flowCode || ''
-        this.flowModuleCode = flow.moduleCode || ''
-        this.assetTypeId = flow.assetTypeId || null
         this.currentFlowCode = flow.flowCode || flowCode || ''
         this.canInitiate = flow.canInitiate !== undefined && flow.canInitiate !== null ? flow.canInitiate : 1
         this.needAttachment = flow.needAttachment !== undefined && flow.needAttachment !== null ? flow.needAttachment : 0
@@ -533,7 +511,6 @@ export default {
         // 默认选中第一个模块
         if (this.moduleList.length > 0) {
           this.selectedModule = this.moduleList[0].moduleCode
-          this.flowModuleCode = this.moduleList[0].moduleCode // 流程所属模块默认值
         }
 
         // 获取角色列表（按模块）
@@ -1089,48 +1066,14 @@ export default {
     // 打开流程属性弹窗
     openFlowAttrDialog() {
       this.flowAttrForm = {
-        moduleCode: this.flowModuleCode,
-        assetTypeId: this.assetTypeId,
         canInitiate: this.canInitiate,
         needAttachment: this.needAttachment
-      }
-      // 如果已有模块值，先加载对应资产类型列表
-      if (this.flowAttrForm.moduleCode) {
-        this.loadAssetTypes(this.flowAttrForm.moduleCode)
-      } else {
-        this.assetTypeList = []
       }
       this.flowAttrDialogVisible = true
     },
 
-    // 模块切换时重新加载资产类型列表
-    onFlowModuleChange() {
-      this.flowAttrForm.assetTypeId = null
-      if (this.flowAttrForm.moduleCode) {
-        this.loadAssetTypes(this.flowAttrForm.moduleCode)
-      } else {
-        this.assetTypeList = []
-      }
-    },
-
-    // 根据模块加载资产类型列表
-    async loadAssetTypes(moduleCode) {
-      this.assetTypeLoading = true
-      try {
-        const res = await getAssetTypeList(moduleCode)
-        this.assetTypeList = res.data || []
-      } catch (e) {
-        console.error('加载资产类型失败', e)
-        this.assetTypeList = []
-      } finally {
-        this.assetTypeLoading = false
-      }
-    },
-
     // 确认流程属性
     confirmFlowAttr() {
-      this.flowModuleCode = this.flowAttrForm.moduleCode
-      this.assetTypeId = this.flowAttrForm.assetTypeId
       this.canInitiate = this.flowAttrForm.canInitiate
       this.needAttachment = this.flowAttrForm.needAttachment
       this.flowAttrDialogVisible = false
@@ -1286,8 +1229,6 @@ export default {
       const flowData = {
         flowName: this.flowName,
         flowCode: this.flowCode || 'FLOW_' + Date.now(), // 使用用户输入的编码或自动生成
-        moduleCode: this.flowModuleCode, // 流程所属模块
-        assetTypeId: this.assetTypeId, // 流程所属资产类型ID
         canInitiate: this.canInitiate,
         needAttachment: this.needAttachment,
         flowJson: JSON.stringify({

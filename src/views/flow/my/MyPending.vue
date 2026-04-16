@@ -107,6 +107,17 @@
               :value="flow.flowCode || flow.id"></el-option>
           </el-select>
         </el-form-item>
+        <el-form-item label="业务模块" required>
+          <el-select v-model="startFlowForm.moduleCode" placeholder="请选择模块" style="width: 100%" @change="handleStartModuleChange">
+            <el-option v-for="mod in moduleList" :key="mod.code || mod.moduleCode" :label="mod.label || mod.moduleName"
+              :value="mod.code || mod.moduleCode"></el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="资产类型" required>
+          <el-select v-model="startFlowForm.assetTypeId" placeholder="请先选择模块" style="width: 100%" :loading="startAssetTypeLoading">
+            <el-option v-for="t in startAssetTypeList" :key="t.typeCode" :label="t.typeName" :value="t.typeCode"></el-option>
+          </el-select>
+        </el-form-item>
 
         <el-form-item label="流程名称" required>
           <el-input v-model="startFlowForm.instanceName" placeholder="请输入实例名称"></el-input>
@@ -452,6 +463,8 @@ export default {
       startableFlows: [],
       startFlowForm: {
         flowId: null,
+        moduleCode: '',
+        assetTypeId: '',
         instanceName: '',
         tenantCode: null,
         needTenant: false,
@@ -459,6 +472,8 @@ export default {
         attachmentUrl: '',
         attachmentName: ''
       },
+      startAssetTypeList: [],
+      startAssetTypeLoading: false,
       // 动态用户处理人列表
       dynamicHandlers: [],
       attachmentList: [], // 凭证文件列表
@@ -472,8 +487,6 @@ export default {
       // 各审批节点发起流程时的配置
       approvalNodes: [], // 当前流程的审批节点列表
       nodeConfigs: {}, // 各审批节点的配置，key 为 nodeId，value 为 { nodeHandlerId, nodeHandlerName, nodeTenantCode }
-      // 当前选中流程的模块编码（用于判断是否多租户模块）
-      selectedFlowModuleCode: '',
       // 角色列表缓存（按模块code缓存）
       roleListMap: {},
       // 机构树
@@ -506,6 +519,14 @@ export default {
     canSubmit() {
       if (!this.startFlowForm.flowId) {
         console.warn('[canSubmit] 未选择流程')
+        return false
+      }
+      if (!this.startFlowForm.moduleCode) {
+        console.warn('[canSubmit] 未选择业务模块')
+        return false
+      }
+      if (!this.startFlowForm.assetTypeId) {
+        console.warn('[canSubmit] 未选择资产类型')
         return false
       }
       if (!this.startFlowForm.instanceName) {
@@ -569,15 +590,15 @@ export default {
     },
     // 当前选中流程是否属于多租户模块
     selectedFlowIsMultiTenant() {
-      if (!this.startFlowForm.flowId) return false
-      const flow = this.startableFlows.find(f => (f.flowCode || f.id) === this.startFlowForm.flowId)
-      if (!flow || !this.selectedFlowModuleCode) return false
-      const module = this.moduleList.find(m => m.moduleCode === this.selectedFlowModuleCode)
+      if (!this.startFlowForm.moduleCode) return false
+      const module = this.moduleList.find(m => (m.code || m.moduleCode) === this.startFlowForm.moduleCode)
       return module && module.multiTenant === 1
     },
     // 调试用：返回 canSubmit 为 false 的具体原因
     canSubmitDebug() {
       if (!this.startFlowForm.flowId) return '未选择流程'
+      if (!this.startFlowForm.moduleCode) return '未选择业务模块'
+      if (!this.startFlowForm.assetTypeId) return '未选择资产类型'
       if (!this.startFlowForm.instanceName) return '未填写流程名称'
       if (this.selectedFlowIsMultiTenant && !this.startFlowForm.tenantCode) return '未选择所属租户'
       if (this.startFlowForm.needAttachment && !this.startFlowForm.attachmentUrl) return '未上传凭证'
@@ -802,6 +823,8 @@ export default {
       // 先重置表单，确保是响应式的
       this.startFlowForm = {
         flowId: null,
+        moduleCode: '',
+        assetTypeId: '',
         instanceName: '',
         tenantCode: null,
         needTenant: false,
@@ -809,6 +832,7 @@ export default {
         attachmentUrl: '',
         attachmentName: ''
       }
+      this.startAssetTypeList = []
       this.attachmentList = []
       this.flowParams = []
       this.flowParamValues = {}
@@ -818,7 +842,6 @@ export default {
       this.nodeConfigs = {}
       this.nodeConfigDialogVisible = false
       this.currentConfigNode = null
-      this.selectedFlowModuleCode = ''
       this.roleListMap = {}
       this.orgTree = []
 
@@ -912,6 +935,22 @@ export default {
         resolve([])
       }
     },
+    async handleStartModuleChange(moduleCode) {
+      this.startFlowForm.assetTypeId = ''
+      this.startFlowForm.tenantCode = null
+      this.startAssetTypeList = []
+      if (!moduleCode) return
+      this.startAssetTypeLoading = true
+      try {
+        const res = await getAssetTypeList(moduleCode)
+        this.startAssetTypeList = res.data || []
+      } catch (error) {
+        console.error('加载发起流程资产类型失败', error)
+        this.startAssetTypeList = []
+      } finally {
+        this.startAssetTypeLoading = false
+      }
+    },
     // 选择流程后加载该流程的节点配置
     async handleStartFlowChange(flowId) {
       const selectedFlow = this.startableFlows.find(f => (f.flowCode || f.id) === flowId)
@@ -929,18 +968,13 @@ export default {
       // 重置节点配置
       this.nodeConfigs = {}
       this.approvalNodes = []
-      // 重置租户选择
       this.startFlowForm.tenantCode = null
-      this.selectedFlowModuleCode = ''
 
-      // 获取流程定义详情（仅请求一次，同时获取 moduleCode 和 flowJson）
+      // 获取流程定义详情（仅请求一次，用于 flowJson）
       let flowDetail = null
       try {
         const detailRes = await getFlowDefinitionDetail(flowId)
         flowDetail = detailRes.data || detailRes
-        if (flowDetail) {
-          this.selectedFlowModuleCode = flowDetail.moduleCode || ''
-        }
       } catch (error) {
         console.error('获取流程详情失败', error)
       }
@@ -1109,6 +1143,8 @@ export default {
     resetStartFlowForm() {
       this.startFlowForm = {
         flowId: null,
+        moduleCode: '',
+        assetTypeId: '',
         instanceName: '',
         tenantCode: null,
         needTenant: false,
@@ -1116,6 +1152,7 @@ export default {
         attachmentUrl: '',
         attachmentName: ''
       }
+      this.startAssetTypeList = []
       this.attachmentList = []
       this.flowParams = []
       this.flowParamValues = {}
@@ -1125,7 +1162,6 @@ export default {
       this.nodeConfigs = {}
       this.nodeConfigDialogVisible = false
       this.currentConfigNode = null
-      this.selectedFlowModuleCode = ''
       this.roleListMap = {}
       this.nodeOrgName = ''
       this.orgPopoverVisible = false
@@ -1500,6 +1536,8 @@ export default {
 
         await startFlow({
           flowCode: this.startFlowForm.flowId,
+          moduleCode: this.startFlowForm.moduleCode,
+          assetTypeId: this.startFlowForm.assetTypeId,
           instanceName: this.startFlowForm.instanceName,
           tenantCode: instanceTenantCode,
           attachmentUrl: attachmentUrl,
