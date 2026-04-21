@@ -1,11 +1,8 @@
-/**
- * tenant-design 专属请求实例
- * 独立配置后端地址，与主项目接口请求隔离
- */
-import axios from 'axios'
+﻿import axios from 'axios'
 import { Message } from 'element-ui'
+import store from '@/store'
+import router from '@/router'
 
-// 创建tenant-design专属axios实例
 const service = axios.create({
   baseURL: process.env.VUE_APP_TENANT_API_BASE_URL || '/tenant-api',
   timeout: 15000,
@@ -14,66 +11,71 @@ const service = axios.create({
   }
 })
 
-// 请求拦截器
+let handling401 = false
+
+function handleUnauthorized(message) {
+  if (handling401) return
+  handling401 = true
+
+  Message({
+    message: message || '未登录或 token 已过期，请重新登录',
+    type: 'warning',
+    duration: 2500
+  })
+
+  store.dispatch('logout').finally(() => {
+    setTimeout(() => {
+      handling401 = false
+    }, 500)
+  })
+}
+
 service.interceptors.request.use(
   config => {
-    // 复用主项目的token获取逻辑
-    const token = localStorage.getItem('token')
+    const token = store.getters.token || localStorage.getItem('token')
     if (token) {
-      config.headers['Authorization'] = 'Bearer ' + token
+      config.headers.Authorization = 'Bearer ' + token
     }
     return config
   },
-  error => {
-    console.error('请求错误：', error)
-    return Promise.reject(error)
-  }
+  error => Promise.reject(error)
 )
 
-// 响应拦截器
 service.interceptors.response.use(
   response => {
     const res = response.data
-    // 根据实际后端返回结构进行调整
-    if (res.code !== 200 && res.code !== undefined) {
-      Message({
-        message: res.msg || res.message || '请求失败',
-        type: 'error',
-        duration: 3 * 1000
-      })
-      return Promise.reject(new Error(res.msg || '请求失败'))
-    } else {
-      return res
+    if (res && typeof res.code !== 'undefined' && res.code !== 200) {
+      if (res.code === 401) {
+        handleUnauthorized(res.message || res.msg)
+      } else {
+        Message({
+          message: res.msg || res.message || '请求失败',
+          type: 'error',
+          duration: 3000
+        })
+      }
+      return Promise.reject(new Error(res.msg || res.message || '请求失败'))
     }
+    return res
   },
   error => {
-    console.error('响应错误：', error)
-    let message = '服务器错误'
-    if (error.response) {
-      switch (error.response.status) {
-        case 401:
-          message = '登录已过期，请重新登录'
-          break
-        case 403:
-          message = '没有权限访问该资源'
-          break
-        case 404:
-          message = '请求的资源不存在'
-          break
-        case 500:
-          message = '服务器内部错误'
-          break
-        default:
-          message = error.response.data?.msg || error.message
-      }
+    const status = error?.response?.status
+    const apiMessage = error?.response?.data?.message || error?.response?.data?.msg
+
+    if (status === 401) {
+      handleUnauthorized(apiMessage)
+    } else {
+      Message({
+        message: apiMessage || error.message || '服务器错误',
+        type: 'error',
+        duration: 3000
+      })
     }
-    Message({
-      message: message,
-      type: 'error',
-      duration: 3 * 1000
-    })
+
     return Promise.reject(error)
   }
 )
 
 export default service
+
+

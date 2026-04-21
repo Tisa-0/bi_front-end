@@ -1,9 +1,9 @@
-<template>
+﻿<template>
     <div class="layout-container">
         <el-container>
-            <!-- 侧边栏 -->
+            <!-- 渚ц竟鏍?-->
             <el-aside :width="isCollapse ? '64px' : '220px'" class="sidebar" :class="{ 'is-collapsed': isCollapse }">
-                <!-- Logo区域 -->
+                <!-- Logo鍖哄煙 -->
                 <div class="sidebar-logo" :class="{ 'is-collapsed': isCollapse }" @click="goHome">
                     <div class="logo-icon-wrapper">
                         <i class="el-icon-lock"></i>
@@ -11,46 +11,46 @@
                     <span class="logo-text">{{ isTenantDesignMode ? '产品智能定制' : 'BI智慧工作台' }}</span>
                 </div>
 
-                <!-- 导航菜单 -->
+                <!-- 瀵艰埅鑿滃崟 -->
                 <el-scrollbar class="sidebar-scrollbar">
-                    <!-- 主项目菜单 - 动态渲染 -->
-                    <el-menu v-if="!isTenantDesignMode && menuTreeData.length > 0" :default-active="activeMenu"
+                    <!-- 涓婚」鐩彍鍗?- 鍔ㄦ€佹覆鏌?-->
+                    <el-menu v-if="!isTenantDesignMode && sidebarMenus.length > 0" :default-active="activeMenu"
                         class="el-menu-vertical" :collapse="isCollapse" background-color="transparent"
                         text-color="#334155" active-text-color="#3672E0" router>
 
-                        <!-- 动态渲染菜单树 - 支持多层级递归 -->
+                        <!-- 鍔ㄦ€佹覆鏌撹彍鍗曟爲 - 鏀寔澶氬眰绾ч€掑綊 -->
                         <template v-for="menu in sidebarMenus">
-                            <!-- 有子菜单的一级菜单 -->
+                            <!-- 鏈夊瓙鑿滃崟鐨勪竴绾ц彍鍗?-->
                             <el-submenu v-if="menu.children && menu.children.length > 0" :key="'submenu-' + menu.id"
                                 :index="String(menu.id)">
                                 <template slot="title">
                                     <i :class="menu.icon || 'el-icon-menu'"></i>
                                     <span>{{ menu.menuName }}</span>
                                 </template>
-                                <!-- 递归渲染二级菜单 -->
+                                <!-- 閫掑綊娓叉煋浜岀骇鑿滃崟 -->
                                 <template v-for="child in menu.children">
-                                    <!-- 二级菜单有子菜单（三级菜单） -->
+                                    <!-- 浜岀骇鑿滃崟鏈夊瓙鑿滃崟锛堜笁绾ц彍鍗曪級 -->
                                     <el-submenu v-if="child.children && child.children.length > 0" :key="'submenu-' + child.id"
                                         :index="String(child.id)">
                                         <template slot="title">
                                             <i :class="child.icon || 'el-icon-menu'"></i>
                                             <span>{{ child.menuName }}</span>
                                         </template>
-                                        <!-- 递归渲染三级及以下菜单 -->
+                                        <!-- 閫掑綊娓叉煋涓夌骇鍙婁互涓嬭彍鍗?-->
                                         <el-menu-item v-for="grandChild in child.children" :key="'item-' + grandChild.id"
                                             :index="grandChild.path">
                                             <i :class="grandChild.icon || 'el-icon-document'"></i>
                                             <span slot="title">{{ grandChild.menuName }}</span>
                                         </el-menu-item>
                                     </el-submenu>
-                                    <!-- 二级菜单没有子菜单 -->
+                                    <!-- 浜岀骇鑿滃崟娌℃湁瀛愯彍鍗?-->
                                     <el-menu-item v-else :key="'item-' + child.id" :index="child.path">
                                         <i :class="child.icon || 'el-icon-document'"></i>
                                         <span slot="title">{{ child.menuName }}</span>
                                     </el-menu-item>
                                 </template>
                             </el-submenu>
-                            <!-- 没有子菜单的一级菜单 -->
+                            <!-- 娌℃湁瀛愯彍鍗曠殑涓€绾ц彍鍗?-->
                             <el-menu-item v-else :key="'menu-' + menu.id" :index="menu.path">
                                 <i :class="menu.icon || 'el-icon-document'"></i>
                                 <span slot="title">{{ menu.menuName }}</span>
@@ -58,8 +58,8 @@
                         </template>
                     </el-menu>
 
-                    <!-- 兼容旧版本：没有动态菜单时显示默认菜单 -->
-                    <el-menu v-else-if="!isTenantDesignMode && menuTreeData.length === 0" :default-active="activeMenu"
+                    <!-- 鍏煎鏃х増鏈細娌℃湁鍔ㄦ€佽彍鍗曟椂鏄剧ず榛樿鑿滃崟 -->
+                    <el-menu v-else-if="!isTenantDesignMode && sidebarMenus.length === 0" :default-active="activeMenu"
                         class="el-menu-vertical" :collapse="isCollapse" background-color="transparent"
                         text-color="#334155" active-text-color="#3672E0" router>
 
@@ -128,44 +128,44 @@
                         </el-submenu>
                     </el-menu>
 
-                    <!-- tenant-design 菜单：使用动态菜单数据 -->
-                    <el-menu v-else-if="isTenantDesignMode && menuTreeData.length > 0" :default-active="activeMenu"
+                    <!-- tenant-design 鑿滃崟锛氫娇鐢ㄥ姩鎬佽彍鍗曟暟鎹?-->
+                    <el-menu v-else-if="isTenantDesignMode && sidebarMenus.length > 0" :default-active="activeMenu"
                         class="el-menu-vertical" :collapse="isCollapse" background-color="transparent"
                         text-color="#334155" active-text-color="#3672E0" router>
 
-                        <!-- 动态渲染菜单树 - 支持多层级递归 -->
+                        <!-- 鍔ㄦ€佹覆鏌撹彍鍗曟爲 - 鏀寔澶氬眰绾ч€掑綊 -->
                         <template v-for="menu in sidebarMenus">
-                            <!-- 有子菜单的（一级菜单） -->
+                            <!-- 鏈夊瓙鑿滃崟鐨勶紙涓€绾ц彍鍗曪級 -->
                             <el-submenu v-if="menu.children && menu.children.length > 0" :key="'submenu-' + menu.id"
                                 :index="String(menu.id)">
                                 <template slot="title">
                                     <i :class="menu.icon || 'el-icon-menu'"></i>
                                     <span>{{ menu.menuName }}</span>
                                 </template>
-                                <!-- 递归渲染二级菜单 -->
+                                <!-- 閫掑綊娓叉煋浜岀骇鑿滃崟 -->
                                 <template v-for="child in menu.children">
-                                    <!-- 二级菜单有子菜单（三级菜单） -->
+                                    <!-- 浜岀骇鑿滃崟鏈夊瓙鑿滃崟锛堜笁绾ц彍鍗曪級 -->
                                     <el-submenu v-if="child.children && child.children.length > 0" :key="'submenu-' + child.id"
                                         :index="String(child.id)">
                                         <template slot="title">
                                             <i :class="child.icon || 'el-icon-menu'"></i>
                                             <span>{{ child.menuName }}</span>
                                         </template>
-                                        <!-- 递归渲染三级及以下菜单 -->
+                                        <!-- 閫掑綊娓叉煋涓夌骇鍙婁互涓嬭彍鍗?-->
                                         <el-menu-item v-for="grandChild in child.children" :key="'item-' + grandChild.id"
                                             :index="grandChild.path">
                                             <i :class="grandChild.icon || 'el-icon-document'"></i>
                                             <span slot="title">{{ grandChild.menuName }}</span>
                                         </el-menu-item>
                                     </el-submenu>
-                                    <!-- 二级菜单没有子菜单 -->
+                                    <!-- 浜岀骇鑿滃崟娌℃湁瀛愯彍鍗?-->
                                     <el-menu-item v-else :key="'item-' + child.id" :index="child.path">
                                         <i :class="child.icon || 'el-icon-document'"></i>
                                         <span slot="title">{{ child.menuName }}</span>
                                     </el-menu-item>
                                 </template>
                             </el-submenu>
-                            <!-- 没有子菜单的一级菜单 -->
+                            <!-- 娌℃湁瀛愯彍鍗曠殑涓€绾ц彍鍗?-->
                             <el-menu-item v-else :key="'menu-' + menu.id" :index="menu.path">
                                 <i :class="menu.icon || 'el-icon-document'"></i>
                                 <span slot="title">{{ menu.menuName }}</span>
@@ -173,8 +173,8 @@
                         </template>
                     </el-menu>
 
-                    <!-- tenant-design 无菜单时显示占位 -->
-                    <el-menu v-else-if="isTenantDesignMode && menuTreeData.length === 0" :default-active="activeMenu"
+                    <!-- tenant-design 鏃犺彍鍗曟椂鏄剧ず鍗犱綅 -->
+                    <el-menu v-else-if="isTenantDesignMode && sidebarMenus.length === 0" :default-active="activeMenu"
                         class="el-menu-vertical" :collapse="isCollapse" background-color="transparent"
                         text-color="#334155" active-text-color="#3672E0" router>
                         <el-menu-item index="/tenant-design/home">
@@ -189,22 +189,22 @@
                 </el-scrollbar>
             </el-aside>
 
-            <!-- 主容器 -->
+            <!-- 涓诲鍣?-->
             <el-container>
-                <!-- 头部 -->
+                <!-- 澶撮儴 -->
                 <el-header class="header">
                     <div class="header-left">
                         <el-button class="collapse-btn" :icon="isCollapse ? 'el-icon-s-unfold' : 'el-icon-s-fold'"
                             @click="toggleCollapse" size="medium"></el-button>
 
-                        <!-- 租户设计模块快捷入口：静态导航项样式（无下拉、无按钮感） -->
+                        <!-- 绉熸埛璁捐妯″潡蹇嵎鍏ュ彛锛氶潤鎬佸鑸」鏍峰紡锛堟棤涓嬫媺銆佹棤鎸夐挳鎰燂級 -->
                         <div v-if="!isTenantDesignMode" class="product-nav-item" @click="goToTenantDesign">
                             <i class="el-icon-s-home product-nav-icon"></i>
                             <span class="product-nav-text">产品智能定制</span>
                         </div>
 
                         <transition name="fade" mode="out-in">
-                            <!-- 租户切换器：仅租户设计模块显示 -->
+                            <!-- 绉熸埛鍒囨崲鍣細浠呯鎴疯璁℃ā鍧楁樉绀?-->
                             <el-select v-if="isTenantDesignMode" v-model="currentTenantCode" placeholder="请选择租户"
                                 class="module-select" :loading="tenantLoading" filterable @change="handleTenantChange"
                                 :key="tenantList.length">
@@ -220,7 +220,7 @@
                             </span>
                         </transition>
 
-                        <!-- 横向菜单：租户下拉框紧贴右边 -->
+                        <!-- 妯悜鑿滃崟锛氱鎴蜂笅鎷夋绱ц创鍙宠竟 -->
                         <template v-if="horizontalMenus.length > 0">
                             <div v-for="hMenu in horizontalMenus" :key="hMenu.id" class="horizontal-nav-item"
                                 @click="navigateToMenu(hMenu)">
@@ -230,7 +230,7 @@
                     </div>
 
                     <div class="header-right">
-                        <!-- 返回工作台：静态导航项样式（仅租户设计模块显示） -->
+                        <!-- 杩斿洖宸ヤ綔鍙帮細闈欐€佸鑸」鏍峰紡锛堜粎绉熸埛璁捐妯″潡鏄剧ず锛?-->
                         <div v-if="isTenantDesignMode" class="back-workbench-item" @click="goToDashboard">
                             <i class="el-icon-s-home back-workbench-icon"></i>
                             <span class="back-workbench-text">返回工作台</span>
@@ -253,7 +253,7 @@
                     </div>
                 </el-header>
 
-                <!-- 主内容区 -->
+                <!-- 涓诲唴瀹瑰尯 -->
                 <el-main class="main-content">
                     <transition name="fade-in" mode="out-in">
                         <router-view />
@@ -279,7 +279,7 @@ export default {
         }
     },
     computed: {
-        // 从 store 获取模块列表
+        // 浠?store 鑾峰彇妯″潡鍒楄〃
         modules() {
             const storeModules = this.$store.getters.modules || []
             return storeModules.map(m => ({
@@ -307,23 +307,23 @@ export default {
         hasModuleMenu() {
             return true
         },
-        // 判断当前是否在租户设计模块
+        // 鍒ゆ柇褰撳墠鏄惁鍦ㄧ鎴疯璁℃ā鍧?
         isTenantDesignMode() {
             return this.$route.path.startsWith('/tenant-design')
         },
-        // 仅在工作台模式下，筛选出横向菜单（递归查找所有层级）
+        // 浠呭湪宸ヤ綔鍙版ā寮忎笅锛岀瓫閫夊嚭妯悜鑿滃崟锛堥€掑綊鏌ユ壘鎵€鏈夊眰绾э級
         horizontalMenus() {
             const result = this.collectHorizontalMenus(this.menuTreeData)
             console.log('[DEBUG horizontalMenus]', { count: result.length, items: JSON.stringify(result) })
             return result
         },
-        // 侧边栏菜单：过滤掉横向菜单，只显示普通菜单（递归过滤子菜单）
+        // 渚ц竟鏍忚彍鍗曪細杩囨护鎺夋í鍚戣彍鍗曪紝鍙樉绀烘櫘閫氳彍鍗曪紙閫掑綊杩囨护瀛愯彍鍗曪級
         sidebarMenus() {
             const result = this.filterSidebarMenus(this.menuTreeData)
             console.log('[DEBUG sidebarMenus]', { count: result.length })
             return result
         },
-        // 当前选中的租户ID
+        // 褰撳墠閫変腑鐨勭鎴稩D
         currentTenantCode: {
             get() {
                 return this.$store.getters.currentTenantCode
@@ -334,17 +334,17 @@ export default {
         }
     },
     watch: {
-        // 监听路由变化，动态切换切换器类型
+        // 鐩戝惉璺敱鍙樺寲锛屽姩鎬佸垏鎹㈠垏鎹㈠櫒绫诲瀷
         $route: {
             immediate: true,
             handler(route) {
-                // 进入租户设计模块时，加载租户清单
+                // 杩涘叆绉熸埛璁捐妯″潡鏃讹紝鍔犺浇绉熸埛娓呭崟
                 if (route.path.startsWith('/tenant-design')) {
                     this.loadTenantList()
                 }
             }
         },
-        // 监听租户ID变化，重新加载菜单（支持切换租户后刷新）
+        // 鐩戝惉绉熸埛ID鍙樺寲锛岄噸鏂板姞杞借彍鍗曪紙鏀寔鍒囨崲绉熸埛鍚庡埛鏂帮級
         currentTenantCode: {
             handler(newVal, oldVal) {
                 if (newVal && newVal !== oldVal && this.currentModule) {
@@ -358,26 +358,26 @@ export default {
         console.log('Layout mounted, currentModule from store:', this.$store.getters.currentModule)
         console.log('Layout mounted, userInfo:', this.$store.getters.userInfo)
 
-        // 从 localStorage 恢复折叠状态
+        // 浠?localStorage 鎭㈠鎶樺彔鐘舵€?
         const savedCollapse = localStorage.getItem('sidebar_collapse')
         if (savedCollapse !== null) {
             this.isCollapse = savedCollapse === 'true'
         } else {
-            // 响应式适配：窗口宽度小于1366px时默认折叠
+            // 鍝嶅簲寮忛€傞厤锛氱獥鍙ｅ搴﹀皬浜?366px鏃堕粯璁ゆ姌鍙?
             this.checkScreenWidth()
         }
 
-        // 监听模块切换事件
+        // 鐩戝惉妯″潡鍒囨崲浜嬩欢
         this.$bus.$on('module-changed', (moduleCode) => {
             console.log('Layout - received module-changed event:', moduleCode)
             this.currentModule = moduleCode
             this.loadMenus()
         })
 
-        // 初始化模块
+        // 鍒濆鍖栨ā鍧?
         this.initModuleAndLoadMenus()
 
-        // 监听窗口大小变化
+        // 鐩戝惉绐楀彛澶у皬鍙樺寲
         window.addEventListener('resize', this.handleResize)
     },
     beforeDestroy() {
@@ -385,7 +385,7 @@ export default {
         this.$bus.$off('module-changed')
     },
     methods: {
-        // 递归收集所有 horizontalMenu=1 且 status=1 的菜单项（支持多层级）
+        // 閫掑綊鏀堕泦鎵€鏈?horizontalMenu=1 涓?status=1 鐨勮彍鍗曢」锛堟敮鎸佸灞傜骇锛?
         collectHorizontalMenus(menus) {
             if (!menus || menus.length === 0) return []
             const result = []
@@ -399,7 +399,7 @@ export default {
             }
             return result
         },
-        // 递归过滤侧边栏菜单：移除 horizontalMenu=1 的菜单，同时递归清理子菜单
+        // 閫掑綊杩囨护渚ц竟鏍忚彍鍗曪細绉婚櫎 horizontalMenu=1 鐨勮彍鍗曪紝鍚屾椂閫掑綊娓呯悊瀛愯彍鍗?
         filterSidebarMenus(menus) {
             if (!menus || menus.length === 0) return []
             return menus
@@ -411,13 +411,13 @@ export default {
                     return m
                 })
         },
-        // 初始化模块并加载菜单
+        // 鍒濆鍖栨ā鍧楀苟鍔犺浇鑿滃崟
         async initModuleAndLoadMenus() {
-            // 从store获取当前模块
+            // 浠巗tore鑾峰彇褰撳墠妯″潡
             let currentModule = this.$store.getters.currentModule
             console.log('initModuleAndLoadMenus - currentModule from store:', currentModule)
 
-            // 如果没有当前模块，从用户信息中获取模块列表
+            // 濡傛灉娌℃湁褰撳墠妯″潡锛屼粠鐢ㄦ埛淇℃伅涓幏鍙栨ā鍧楀垪琛?
             if (!currentModule) {
                 const userInfo = this.$store.getters.userInfo || {}
                 const modules = userInfo.modules || []
@@ -425,27 +425,27 @@ export default {
                 if (modules.length > 0) {
                     currentModule = modules[0]
                 } else {
-                    // 使用默认模块 bi_workstation
+                    // 浣跨敤榛樿妯″潡 bi_workstation
                     currentModule = 'bi_workstation'
                 }
 
-                // 保存到store
+                // 淇濆瓨鍒皊tore
                 this.$store.commit('SET_CURRENT_MODULE', currentModule)
             }
 
-            // 更新本地状态
+            // 鏇存柊鏈湴鐘舵€?
             this.currentModule = currentModule
 
-            // 加载菜单
+            // 鍔犺浇鑿滃崟
             console.log('initModuleAndLoadMenus - calling loadMenus with module:', currentModule)
             await this.loadMenus()
             console.log('initModuleAndLoadMenus - loadMenus completed')
         },
 
-        // 点击Logo返回首页或切换模块
+        // 鐐瑰嚮Logo杩斿洖首页鎴栧垏鎹㈡ā鍧?
         goHome() {
             if (this.isTenantDesignMode) {
-                // 如果在租户设计模块，点击Logo返回主项目首页
+                // 濡傛灉鍦ㄧ鎴疯璁℃ā鍧楋紝鐐瑰嚮Logo杩斿洖涓婚」鐩椤?
                 this.$router.push('/dashboard')
             }
         },
@@ -454,7 +454,7 @@ export default {
                 const userInfo = this.$store.getters.userInfo || {}
                 const userId = userInfo.userId
                 const moduleCode = this.currentModule
-                // 模块 bi_wx_product 需要传递租户ID
+                // 妯″潡 bi_wx_product 闇€瑕佷紶閫掔鎴稩D
                 const tenantCode = moduleCode === 'bi_wx_product' ? this.currentTenantCode : null
 
                 console.log('loadMenus - params:', { userId, moduleCode, tenantCode })
@@ -464,7 +464,7 @@ export default {
                     return
                 }
 
-                // 模块 bi_wx_product 且没有选择租户时，不加载菜单
+                // 妯″潡 bi_wx_product 涓旀病鏈夐€夋嫨绉熸埛鏃讹紝涓嶅姞杞借彍鍗?
                 if (moduleCode === 'bi_wx_product' && !tenantCode) {
                     console.warn('loadMenus - module bi_wx_product without tenantCode, skip loading menus')
                     this.$store.commit('SET_MENU_LIST', [])
@@ -480,45 +480,45 @@ export default {
                 console.log('loadMenus - API response:', res)
                 this.$store.commit('SET_MENU_LIST', res.data || [])
             } catch (error) {
-                console.error('loadMenus - 加载菜单失败:', error)
+                console.error('loadMenus - 鍔犺浇鑿滃崟澶辫触:', error)
             }
         },
         handleModuleChange(val) {
             this.$store.commit('SET_CURRENT_MODULE', val)
             this.loadMenus()
-            // 模块切换显示轻量级提示
+            // 妯″潡鍒囨崲鏄剧ず杞婚噺绾ф彁绀?
             this.$message({
-                message: '已切换到 ' + this.modules.find(m => m.code === val)?.label,
+                message: '宸插垏鎹㈠埌 ' + this.modules.find(m => m.code === val)?.label,
                 type: 'success',
                 duration: 2000
             })
         },
-        // 加载租户清单
+        // 鍔犺浇绉熸埛娓呭崟
         async loadTenantList() {
             this.tenantLoading = true
             try {
                 const res = await getTenantList()
-                // 兼容不同的返回结构
+                // 鍏煎涓嶅悓鐨勮繑鍥炵粨鏋?
                 this.tenantList = res.data || res || []
                 this.$store.commit('SET_TENANT_LIST', this.tenantList)
 
-                // 如果没有选中租户，默认选中第一个
+                // 濡傛灉娌℃湁閫変腑绉熸埛锛岄粯璁ら€変腑绗竴涓?
                 if (!this.currentTenantCode && this.tenantList.length > 0) {
                     this.currentTenantCode = this.tenantList[0].tenantCode
                     this.handleTenantChange(this.currentTenantCode)
                 }
             } catch (error) {
-                console.error('加载租户列表失败:', error)
-                this.$message.error('租户列表加载失败：' + error.message)
+                console.error('鍔犺浇绉熸埛鍒楄〃澶辫触:', error)
+                this.$message.error('租户列表加载失败: ' + (error.message || '未知错误'))
                 this.tenantList = []
             } finally {
                 this.tenantLoading = false
             }
         },
-        // 租户切换
+        // 绉熸埛鍒囨崲
         handleTenantChange(tenantCode) {
             const currentTenant = this.tenantList.find(item => item.tenantCode === tenantCode)
-            // 提示反馈
+            // 鎻愮ず鍙嶉
             if (currentTenant) {
                 this.$message({
                     message: `已切换至【${currentTenant.tenantName}】租户`,
@@ -526,27 +526,27 @@ export default {
                     duration: 2000
                 })
             }
-            // 触发事件通知 tenant-design 模块刷新数据
+            // 瑙﹀彂浜嬩欢閫氱煡 tenant-design 妯″潡鍒锋柊鏁版嵁
             this.$bus && this.$bus.$emit('tenant-change', tenantCode)
-            // 租户切换后重新加载菜单
+            // 绉熸埛鍒囨崲鍚庨噸鏂板姞杞借彍鍗?
             this.loadMenus()
         },
         handleMenuSelect(index) {
-            // 菜单点击添加轻微动效
+            // 鑿滃崟鐐瑰嚮娣诲姞杞诲井鍔ㄦ晥
         },
         toggleCollapse() {
             this.isCollapse = !this.isCollapse
-            // 保存折叠状态到 localStorage
+            // 淇濆瓨鎶樺彔鐘舵€佸埌 localStorage
             localStorage.setItem('sidebar_collapse', this.isCollapse)
         },
         checkScreenWidth() {
-            // 窗口宽度小于1366px时默认折叠
+            // 绐楀彛瀹藉害灏忎簬1366px鏃堕粯璁ゆ姌鍙?
             if (window.innerWidth < 1366) {
                 this.isCollapse = true
             }
         },
         handleResize() {
-            // 响应式适配：窗口宽度变化时自动折叠/展开
+            // 鍝嶅簲寮忛€傞厤锛氱獥鍙ｅ搴﹀彉鍖栨椂鑷姩鎶樺彔/灞曞紑
             if (window.innerWidth < 1366 && !this.isCollapse) {
                 this.isCollapse = true
                 localStorage.setItem('sidebar_collapse', 'true')
@@ -557,21 +557,21 @@ export default {
                 this.handleLogout()
             }
         },
-        // 跳转到租户设计模块
+        // 璺宠浆鍒扮鎴疯璁℃ā鍧?
         goToTenantDesign() {
-            // 切换到产品智能定制模块 bi_wx_product
+            // 鍒囨崲鍒颁骇鍝佹櫤鑳藉畾鍒舵ā鍧?bi_wx_product
             this.$store.commit('SET_CURRENT_MODULE', 'bi_wx_product')
             this.$router.push({ path: '/tenant-design/home' })
         },
-        // 横向菜单点击跳转
+        // 妯悜鑿滃崟鐐瑰嚮璺宠浆
         navigateToMenu(menu) {
             if (menu.path) {
                 this.$router.push(menu.path)
             }
         },
-        // 返回工作台
+        // 杩斿洖宸ヤ綔鍙?
         goToDashboard() {
-            // 返回工作台时，切换回模块 bi_workstation
+            // 杩斿洖宸ヤ綔鍙版椂锛屽垏鎹㈠洖妯″潡 bi_workstation
             this.$store.commit('SET_CURRENT_MODULE', 'bi_workstation')
             this.$router.push({ path: '/dashboard' })
         },
@@ -590,7 +590,7 @@ export default {
 </script>
 
 <style scoped>
-/* ============ 明亮主题 CSS 变量 ============ */
+/* ============ 鏄庝寒涓婚 CSS 鍙橀噺 ============ */
 .layout-container {
     height: 100vh;
 }
@@ -599,7 +599,7 @@ export default {
     height: 100%;
 }
 
-/* 侧边栏样式 - 科技感 */
+/* 渚ц竟鏍忔牱寮?- 绉戞妧鎰?*/
 .sidebar {
     background: #F8FAFC !important;
     overflow-x: hidden;
@@ -613,7 +613,7 @@ export default {
     width: 64px !important;
 }
 
-/* Logo样式 - 现代简洁白 */
+/* Logo鏍峰紡 - 鐜颁唬绠€娲佺櫧 */
 .sidebar-logo {
     height: 56px;
     display: flex;
@@ -665,7 +665,7 @@ export default {
     color: #FFFFFF;
 }
 
-/* 折叠按钮 - 科技感 */
+/* 鎶樺彔鎸夐挳 - 绉戞妧鎰?*/
 .sidebar-collapse-btn {
     position: absolute;
     top: 68px;
@@ -697,7 +697,7 @@ export default {
     transform: rotate(180deg);
 }
 
-/* 滚动条 */
+/* 婊氬姩鏉?*/
 .sidebar-scrollbar {
     height: calc(100vh - 100px);
     margin-top: 8px;
@@ -707,7 +707,7 @@ export default {
     overflow-x: hidden;
 }
 
-/* 菜单样式 - 科技感 */
+/* 鑿滃崟鏍峰紡 - 绉戞妧鎰?*/
 .el-menu-vertical {
     border-right: none;
     background: transparent !important;
@@ -717,7 +717,7 @@ export default {
     width: 220px;
 }
 
-/* 菜单项样式 - 灰色主题 */
+/* 鑿滃崟椤规牱寮?- 鐏拌壊涓婚 */
 ::v-deep .el-menu-item,
 ::v-deep .el-submenu__title {
     height: 48px !important;
@@ -743,7 +743,7 @@ export default {
     position: relative;
 }
 
-/* 左侧蓝色高亮条 */
+/* 宸︿晶钃濊壊楂樹寒鏉?*/
 ::v-deep .el-menu-item.is-active::before,
 ::v-deep .el-submenu.is-active>.el-submenu__title::before {
     content: '';
@@ -769,20 +769,20 @@ export default {
     color: #165DFF !important;
 }
 
-/* 一级菜单加粗 */
+/* 涓€绾ц彍鍗曞姞绮?*/
 ::v-deep .el-menu>.el-menu-item,
 ::v-deep .el-menu>.el-submenu>.el-submenu__title {
     font-weight: 600;
     font-size: 15px;
 }
 
-/* 子菜单常规字重 */
+/* 瀛愯彍鍗曞父瑙勫瓧閲?*/
 ::v-deep .el-menu--inline .el-menu-item {
     font-weight: 400 !important;
     font-size: 14px !important;
 }
 
-/* 子菜单缩进 */
+/* 瀛愯彍鍗曠缉杩?*/
 ::v-deep .el-menu .el-menu--inline .el-menu-item {
     padding-left: 48px !important;
 }
@@ -795,7 +795,7 @@ export default {
     padding-left: 96px !important;
 }
 
-/* 箭头样式 */
+/* 绠ご鏍峰紡 */
 ::v-deep .el-submenu__arrow {
     right: 12px !important;
     font-size: 12px !important;
@@ -813,7 +813,7 @@ export default {
     font-weight: 600;
 }
 
-/* 头部样式 - 现代简洁白 */
+/* 澶撮儴鏍峰紡 - 鐜颁唬绠€娲佺櫧 */
 .header {
     background: rgba(255, 255, 255, 0.95) !important;
     display: flex;
@@ -911,14 +911,14 @@ export default {
     color: #1677FF;
 }
 
-/* 右侧用户信息 */
+/* 鍙充晶鐢ㄦ埛淇℃伅 */
 .header-right {
     display: flex;
     align-items: center;
     gap: 12px;
 }
 
-/* 横向菜单导航项（无图标，简洁样式） */
+/* 妯悜鑿滃崟瀵艰埅椤癸紙鏃犲浘鏍囷紝绠€娲佹牱寮忥級 */
 .horizontal-nav-item {
     display: flex;
     align-items: center;
@@ -939,7 +939,7 @@ export default {
     color: #165DFF;
 }
 
-/* 租户设计模块快捷入口：静态导航项样式（无下拉、无按钮感） */
+/* 绉熸埛璁捐妯″潡蹇嵎鍏ュ彛锛氶潤鎬佸鑸」鏍峰紡锛堟棤涓嬫媺銆佹棤鎸夐挳鎰燂級 */
 .product-nav-item {
     display: flex;
     align-items: center;
@@ -952,7 +952,7 @@ export default {
     border-radius: 0;
 }
 
-/* 图标样式 */
+/* 鍥炬爣鏍峰紡 */
 .product-nav-icon {
     font-size: 16px;
     color: #4E5969;
@@ -960,14 +960,14 @@ export default {
     transition: color 0.2s ease;
 }
 
-/* 文字样式 */
+/* 鏂囧瓧鏍峰紡 */
 .product-nav-text {
     font-size: 14px;
     font-weight: 500;
     transition: color 0.2s ease;
 }
 
-/* Hover态：融合导航栏的hover效果 */
+/* Hover鎬侊細铻嶅悎瀵艰埅鏍忕殑hover鏁堟灉 */
 .product-nav-item:hover {
     background-color: #F5F7FA;
     color: #165DFF;
@@ -977,7 +977,7 @@ export default {
     color: #165DFF;
 }
 
-/* 返回工作台：静态导航项样式（轻量型，与导航栏融合） */
+/* 杩斿洖宸ヤ綔鍙帮細闈欐€佸鑸」鏍峰紡锛堣交閲忓瀷锛屼笌瀵艰埅鏍忚瀺鍚堬級 */
 .back-workbench-item {
     display: flex;
     align-items: center;
@@ -990,7 +990,7 @@ export default {
     border-radius: 0;
 }
 
-/* 图标样式 */
+/* 鍥炬爣鏍峰紡 */
 .back-workbench-icon {
     font-size: 16px;
     color: #4E5969;
@@ -998,14 +998,14 @@ export default {
     transition: color 0.2s ease;
 }
 
-/* 文字样式 */
+/* 鏂囧瓧鏍峰紡 */
 .back-workbench-text {
     font-size: 14px;
     font-weight: 500;
     transition: color 0.2s ease;
 }
 
-/* Hover态 */
+/* Hover鎬?*/
 .back-workbench-item:hover {
     background-color: #F5F7FA;
     color: #165DFF;
@@ -1055,14 +1055,14 @@ export default {
     font-size: 14px;
 }
 
-/* 主内容区 */
+/* 涓诲唴瀹瑰尯 */
 .main-content {
     background: #F5F7FA;
     padding: 24px;
     min-height: calc(100vh - 60px);
 }
 
-/* 页面切换动画 */
+/* 椤甸潰鍒囨崲鍔ㄧ敾 */
 .fade-in-enter-active,
 .fade-in-leave-active {
     transition: opacity 0.25s ease, transform 0.25s ease;
@@ -1074,7 +1074,7 @@ export default {
     transform: translateY(10px);
 }
 
-/* 淡入淡出动画 */
+/* 娣″叆娣″嚭鍔ㄧ敾 */
 .fade-enter-active,
 .fade-leave-active {
     transition: opacity 0.2s ease;
@@ -1085,7 +1085,7 @@ export default {
     opacity: 0;
 }
 
-/* 下拉菜单样式 */
+/* 涓嬫媺鑿滃崟鏍峰紡 */
 .el-dropdown-menu {
     border-radius: 8px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
@@ -1111,7 +1111,7 @@ export default {
     font-size: 14px;
 }
 
-/* 响应式适配 */
+/* 鍝嶅簲寮忛€傞厤 */
 @media screen and (max-width: 1366px) {
     .sidebar {
         width: 64px !important;
@@ -1142,3 +1142,6 @@ export default {
     }
 }
 </style>
+
+
+

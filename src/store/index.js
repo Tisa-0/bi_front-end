@@ -1,4 +1,4 @@
-import Vue from 'vue'
+﻿import Vue from 'vue'
 import Vuex from 'vuex'
 import router from '../router'
 import { getModuleList } from '@/api/modules'
@@ -12,7 +12,7 @@ export default new Vuex.Store({
     modules: [],
     currentModule: localStorage.getItem('currentModule') || '',
     menuList: [],
-    // 租户相关状态
+    // 绉熸埛鐩稿叧鐘舵€?
     tenantList: [],
     currentTenantCode: localStorage.getItem('currentTenantCode') || ''
   },
@@ -35,13 +35,13 @@ export default new Vuex.Store({
     SET_CURRENT_MODULE(state, moduleCode) {
       state.currentModule = moduleCode
       localStorage.setItem('currentModule', moduleCode)
-      // 触发事件通知菜单加载
+      // 瑙﹀彂浜嬩欢閫氱煡鑿滃崟鍔犺浇
       Vue.prototype.$bus.$emit('module-changed', moduleCode)
     },
     SET_MENU_LIST(state, menuList) {
       state.menuList = menuList
     },
-    // 租户相关mutations
+    // 绉熸埛鐩稿叧mutations
     SET_TENANT_LIST(state, tenantList) {
       state.tenantList = tenantList
     },
@@ -69,7 +69,7 @@ export default new Vuex.Store({
         commit('SET_TOKEN', userInfo.token)
         commit('SET_USER_INFO', userInfo)
         commit('SET_MODULES', userInfo.modules || [])
-        // 每次登录后，默认使用模块 bi_workstation
+        // 姣忔鐧诲綍鍚庯紝榛樿浣跨敤妯″潡 bi_workstation
         commit('SET_CURRENT_MODULE', 'bi_workstation')
         resolve()
       })
@@ -77,11 +77,13 @@ export default new Vuex.Store({
     logout({ commit }) {
       return new Promise((resolve) => {
         commit('CLEAR_USER')
-        router.push('/login')
+        if (router.currentRoute.path !== '/login') {
+          router.replace('/login').catch(() => {})
+        }
         resolve()
       })
     },
-    // 更新模块列表
+    // 鏇存柊妯″潡鍒楄〃
     updateModules({ commit }) {
       return new Promise((resolve, reject) => {
         getModuleList().then(res => {
@@ -89,7 +91,7 @@ export default new Vuex.Store({
             commit('SET_MODULES', res.data || [])
             resolve(res.data)
           } else {
-            reject(new Error(res.message || '获取模块列表失败'))
+            reject(new Error(res.message || '鑾峰彇妯″潡鍒楄〃澶辫触'))
           }
         }).catch(err => {
           reject(err)
@@ -103,22 +105,23 @@ export default new Vuex.Store({
     modules: state => state.modules,
     currentModule: state => state.currentModule,
     menuList: state => state.menuList,
-    // 租户相关getters
+    // 绉熸埛鐩稿叧getters
     tenantList: state => state.tenantList,
     currentTenantCode: state => state.currentTenantCode,
-    // 判断当前模块是否是多租户模块
+    // 鍒ゆ柇褰撳墠妯″潡鏄惁鏄绉熸埛妯″潡
     isCurrentModuleMultiTenant: state => {
       const currentModule = state.modules.find(m => m.moduleCode === state.currentModule)
       return currentModule && currentModule.multiTenant === 1
     },
-    // 根据模块编码判断是否是多租户模块
+    // 鏍规嵁妯″潡缂栫爜鍒ゆ柇鏄惁鏄绉熸埛妯″潡
     isModuleMultiTenant: state => moduleCode => {
       const module = state.modules.find(m => m.moduleCode === moduleCode)
       return module && module.multiTenant === 1
     },
-    // 获取模块信息
+    // 鑾峰彇妯″潡淇℃伅
     getModuleByCode: state => moduleCode => {
       return state.modules.find(m => m.moduleCode === moduleCode)
     }
   }
 })
+
